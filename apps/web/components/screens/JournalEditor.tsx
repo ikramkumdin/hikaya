@@ -4,7 +4,7 @@ import { browser } from 'react-dom';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
-  LAYOUTS, createEntry, findTemplate, formatDate, moveItem, paginate, renderFlipbookHtml, renderPaginatedBook,
+  LAYOUTS, withLayoutPreview, createEntry, findTemplate, formatDate, moveItem, paginate, renderFlipbookHtml, renderPaginatedBook,
   type BookTemplate, type EntryLayout, type Journal, type JournalEntry, type PhotoRef,
 } from '@tj/core';
 import { addPhoto, saveTemplate } from '@/lib/db';
@@ -33,7 +33,9 @@ export default function JournalEditor() {
   const paneRef = useRef<HTMLDivElement>(null);
 
   const template = journal ? (draftT && draftT.id === journal.templateId ? draftT : templates.find(journal.templateId)) : null;
-  const slow = useDebounced(journal, 450);
+  const slowRaw = useDebounced(journal, 450);
+  // the memory being edited shows its chosen layout, with placeholders where photos or the story are still missing
+  const slow = useMemo(() => (slowRaw ? withLayoutPreview(slowRaw, sel === 'book' ? null : sel) : slowRaw), [slowRaw, sel]);
   const slowT = useDebounced(template, 250);
   const book = useMemo(() => (slow && slowT ? paginate(slow, slowT) : null), [slow, slowT]);
   const startPage = book && sel !== 'book' ? book.entryStartPage[sel] ?? 1 : 1;

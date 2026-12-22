@@ -123,3 +123,31 @@ describe('rendering', () => {
     expect(formatRange('2026-12', undefined)).toBe('December 2026');
   });
 });
+
+import { withLayoutPreview, isGhost } from '../src/preview';
+import { renderPaginatedBook as renderForPreview } from '../src/render';
+
+describe('layout preview', () => {
+  it('fills only the edited, empty memory with placeholders, and never other memories', () => {
+    const j = structuredClone(SAMPLE_JOURNAL);
+    const empty = { ...j.entries[0], id: 'e_empty', title: 'Untitled', text: '', photos: [], layout: 'grid' as const };
+    j.entries.push(empty);
+    const out = withLayoutPreview(j, 'e_empty');
+    const e = out.entries.find((x) => x.id === 'e_empty')!;
+    expect(e.photos).toHaveLength(6);
+    expect(e.photos.every(isGhost)).toBe(true);
+    expect(e.text.length).toBeGreaterThan(40);
+    expect(out.entries.filter((x) => x.id !== 'e_empty')).toEqual(j.entries.filter((x) => x.id !== 'e_empty'));
+    expect(withLayoutPreview(j, null)).toBe(j);
+  });
+  it('draws placeholders as frames and faint text, not as real content', () => {
+    const j = structuredClone(SAMPLE_JOURNAL);
+    j.entries.push({ ...j.entries[0], id: 'e_empty', title: 'Untitled', text: '', photos: [], layout: 'hero' });
+    const t = BUILT_IN_TEMPLATES[0];
+    const pj = withLayoutPreview(j, 'e_empty');
+    const html = renderForPreview(pj, t, paginate(pj, t), { photoSrc: {}, mode: 'screen' });
+    expect(html).toContain('missing ghost');
+    expect(html).toContain('class="ghost"');
+    expect(html).not.toContain('\u2063');
+  });
+});

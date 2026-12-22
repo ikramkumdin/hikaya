@@ -4,8 +4,9 @@ import {
   paginate, fitPhoto, captionHeight, hasStamp, metaParts, PT_TO_MM, LINE_HEIGHT, STAMP_MM,
   type Block, type Book, type Metrics, type Page, type PhotoArrangement,
 } from './layout';
+import { GHOST_MARK, GHOST_REF } from './preview';
 
-export const APP_NAME = 'Travel Journal';
+export const APP_NAME = 'Hikaya';
 
 export interface RenderOptions {
   /** photo id → URL or data URL the HTML can load */
@@ -182,6 +183,7 @@ function pageShell(ctx: Ctx, cls: string, n: number, inner: string) {
 }
 
 function img(ctx: Ctx, p: PhotoRef, cls = '') {
+  if (p.ref.startsWith(GHOST_REF)) return `<div class="${cls} missing ghost"><span>Photo</span></div>`;
   const s = ctx.src(p);
   return s ? `<img class="${cls}" src="${esc(s)}" alt="${esc(p.caption)}">` : `<div class="${cls} missing"></div>`;
 }
@@ -313,7 +315,13 @@ function backPage(ctx: Ctx) {
 // ---------------------------------------------------------------- blocks
 
 function paras(ps: string[], dropCap = false) {
-  return ps.map((p, i) => `<p${dropCap && i === 0 ? ' class="dropcap"' : ''}>${esc(p)}</p>`).join('');
+  return ps
+    .map((p, i) => {
+      const ghost = p.startsWith(GHOST_MARK);
+      const cls = [dropCap && i === 0 && !ghost ? 'dropcap' : '', ghost ? 'ghost' : ''].filter(Boolean).join(' ');
+      return `<p${cls ? ` class="${cls}"` : ''}>${esc(ghost ? p.slice(GHOST_MARK.length) : p)}</p>`;
+    })
+    .join('');
 }
 
 function renderBlock(ctx: Ctx, b: Block, prev?: Block): string {
@@ -427,6 +435,10 @@ ${t.texture ? `.page { background-image: ${PAPER}, radial-gradient(ellipse at ce
 .folio span { float: left; text-transform: uppercase; letter-spacing: .22em; font-size: ${round1(m.smallPt * 0.8)}pt; }
 img { display: block; }
 .missing { background: repeating-linear-gradient(45deg, ${c.muted}22, ${c.muted}22 4mm, transparent 4mm, transparent 8mm); width: 100%; height: 100%; }
+/* layout preview placeholders (screen only) */
+.missing.ghost { display: flex; align-items: center; justify-content: center; background: ${c.muted}14; outline: .35mm dashed ${c.muted}99; outline-offset: -.35mm; color: ${c.muted}; font-family: ${body}; font-size: ${m.smallPt}pt; letter-spacing: .2em; text-transform: uppercase; }
+.fullbleed .missing.ghost { background: ${c.muted}30; }
+p.ghost { color: ${c.muted}; opacity: .75; font-style: italic; }
 img.bleed, .bleed.missing { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .topo-layer { position: absolute; inset: 0; background-image: ${topoSvg(c.coverText)}; background-size: cover; opacity: .22; pointer-events: none; }
 .page:not(.cover):not(.back) .topo-layer { background-image: ${topoSvg(c.accent)}; opacity: .10; }
