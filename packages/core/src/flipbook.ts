@@ -51,7 +51,7 @@ ${head}
 <style>
 html, body { height: 100%; }
 body.flip { margin: 0; overflow: hidden; background: ${GRAIN} , radial-gradient(ellipse at 50% 38%, #EAE2D4 0%, #D3C6B0 58%, #B9A88E 100%); background-size: 180px 180px, auto; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; -webkit-user-select: none; user-select: none; touch-action: pan-y; }
-#stage { position: fixed; left: 0; right: 0; top: 0; bottom: 64px; display: flex; align-items: center; justify-content: center; perspective: 2800px; }
+#stage { position: fixed; left: 0; right: 0; top: 38px; bottom: 64px; display: flex; align-items: center; justify-content: center; perspective: 2800px; }
 #book { position: relative; flex: none; width: ${W * 2}px; height: ${H}px; transition: transform .8s cubic-bezier(.4,.1,.2,1); cursor: pointer; }
 #book::before { content: ''; position: absolute; left: var(--sl, 0px); right: var(--sr, 0px); top: 2%; bottom: -2.5%; background: rgba(40,26,12,.42); filter: blur(22px); transition: left .8s, right .8s; z-index: -1; }
 /* hardcover boards: a little larger than the pages, showing around open spreads */
@@ -125,7 +125,7 @@ body.flip { margin: 0; overflow: hidden; background: ${GRAIN} , radial-gradient(
   }
   function layout() {
     var one = single();
-    var aw = stage.clientWidth * 0.94, ah = stage.clientHeight * 0.92;
+    var aw = stage.clientWidth * 0.94, ah = stage.clientHeight * 0.95;
     var s = Math.min(aw / (one ? W : W * 2), ah / H);
     var tx = 0;
     if (one) tx = side === 'left' ? W / 2 : -W / 2;

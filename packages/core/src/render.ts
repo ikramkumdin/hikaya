@@ -196,7 +196,7 @@ function pageShell(ctx: Ctx, cls: string, n: number, inner: string) {
 }
 
 function img(ctx: Ctx, p: PhotoRef, cls = '') {
-  if (p.ref.startsWith(GHOST_REF)) return `<div class="${cls} missing ghost"><span>Photo</span></div>`;
+  if (p.ref.startsWith(GHOST_REF)) return `<div class="${cls} missing ghost"><span>Add a photo<small>won't print</small></span></div>`;
   const s = ctx.src(p);
   return s ? `<img class="${cls}" src="${esc(s)}" alt="${esc(p.caption)}">` : `<div class="${cls} missing"></div>`;
 }
@@ -329,7 +329,9 @@ function freePage(ctx: Ctx, page: FreePage, e: JournalEntry, n: number) {
       if (it.kind === 'photo') {
         const p = freePhoto(it, e);
         const s = p ? ctx.src(p) : '';
-        const inner = s ? `<img src="${esc(s)}" alt="${esc(p!.caption)}" style="object-fit:${it.fit ?? 'cover'}">` : '<div class="missing"></div>';
+        // an empty frame is only a placeholder while designing: it never prints
+        if (!s) return '';
+        const inner = `<img src="${esc(s)}" alt="${esc(p!.caption)}" style="object-fit:${it.fit ?? 'cover'}">`;
         return `<div class="free-item free-photo" style="${boxCss(it)};${frame}">${inner}</div>`;
       }
       return `<div class="free-item free-text" style="${boxCss(it)};${cssText(freeTextCss(it, t, m, fonts))}">${esc(freeText(it, e))}</div>`;
@@ -469,6 +471,8 @@ ${t.texture ? `.page { background-image: ${PAPER}, radial-gradient(ellipse at ce
 img { display: block; }
 .missing { background: repeating-linear-gradient(45deg, ${c.muted}22, ${c.muted}22 4mm, transparent 4mm, transparent 8mm); width: 100%; height: 100%; }
 /* layout preview placeholders (screen only) */
+.missing.ghost small { display: block; margin-top: 1.2mm; font-size: .8em; letter-spacing: .08em; text-transform: none; opacity: .8; }
+.missing.ghost span { text-align: center; }
 .missing.ghost { display: flex; align-items: center; justify-content: center; background: ${c.muted}14; outline: .35mm dashed ${c.muted}99; outline-offset: -.35mm; color: ${c.muted}; font-family: ${body}; font-size: ${m.smallPt}pt; letter-spacing: .2em; text-transform: uppercase; }
 .fullbleed .missing.ghost { background: ${c.muted}30; }
 p.ghost { color: ${c.muted}; opacity: .75; font-style: italic; }
@@ -540,7 +544,8 @@ figcaption { font-size: ${m.smallPt}pt; line-height: 1.4; color: ${c.muted}; pad
 .side-text { flex: 1; }
 
 /* full bleed entry opener */
-.fb-shade, .cover-shade { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,${P === 'photobook' ? '.45' : '.72'}) 0%, rgba(0,0,0,.2) 38%, rgba(0,0,0,0) 60%); }
+.fb-shade, .cover-shade { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,${P === 'photobook' ? '.55' : '.78'}) 0%, rgba(0,0,0,.28) 40%, rgba(0,0,0,0) 62%); }
+.cover-shade { background: linear-gradient(to bottom, rgba(0,0,0,.4) 0%, rgba(0,0,0,0) 28%), linear-gradient(to top, rgba(0,0,0,${P === 'photobook' ? '.55' : '.78'}) 0%, rgba(0,0,0,.28) 40%, rgba(0,0,0,0) 62%); }
 .fb-words { position: absolute; left: ${mm(m.margin)}; right: ${mm(m.margin)}; bottom: ${mm(m.margin * 1.2)}; color: #fff; display: flex; flex-direction: column; gap: 1.5mm; ${center ? 'text-align: center; align-items: center;' : ''} }
 .fb-words .meta, .fb-words .meta .sep, .fb-words .kicker { color: #fff; opacity: .9; }
 .fb-title { font-size: ${round1(m.headingPt * 1.25)}pt; line-height: 1.05; color: #fff; }
@@ -567,7 +572,9 @@ figcaption { font-size: ${m.smallPt}pt; line-height: 1.4; color: ${c.muted}; pad
 .cover-type .type-rule { width: 22mm; height: 1.4mm; background: ${c.accent}; margin-bottom: 8mm; ${center ? 'margin-left:auto;margin-right:auto;' : ''} }
 /* masthead: a luxury magazine cover */
 .cover-mast { color: #fff; }
-.mast-shade { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,.42) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,0) 62%, rgba(0,0,0,.5) 100%); }
+.mast-shade { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,.58) 0%, rgba(0,0,0,.3) 22%, rgba(0,0,0,0) 40%, rgba(0,0,0,0) 56%, rgba(0,0,0,.62) 100%); }
+/* white words over any photo, even a pale one: a soft dark halo keeps them readable */
+.mast-top, .mast-bottom, .cover-words, .fb-words { text-shadow: 0 0 2.2mm rgba(0,0,0,.5), 0 .2mm .7mm rgba(0,0,0,.45); }
 .mast-top { position: absolute; top: ${mm(m.margin * 0.9)}; left: ${mm(m.margin)}; right: ${mm(m.margin)}; text-align: center; }
 .mast-title { font-size: 40pt; line-height: .98; padding-bottom: .06em; letter-spacing: -.01em; font-weight: ${t.weights.heading}; color: #fff; overflow-wrap: break-word; text-wrap: balance; }
 .mast-issue { display: flex; justify-content: space-between; gap: 4mm; margin-top: 3mm; padding: 1.6mm 0; border-top: .25mm solid rgba(255,255,255,.75); border-bottom: .25mm solid rgba(255,255,255,.75); font-size: ${round1(m.smallPt * 0.85)}pt; letter-spacing: .3em; text-transform: uppercase; font-family: ${body}; font-weight: 400; }

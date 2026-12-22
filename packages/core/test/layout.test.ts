@@ -222,3 +222,13 @@ describe('custom pages', () => {
     expect(html).toContain('font-size:14pt');
   });
 });
+
+describe('custom page placeholders', () => {
+  it('never prints an empty photo frame', async () => {
+    const { renderBookHtml } = await import('../src');
+    const j = structuredClone(SAMPLE_JOURNAL);
+    const e = { ...j.entries[1], layout: 'custom' as const, pages: [{ id: 'p', items: [{ id: 'f', kind: 'photo' as const, x: 0.1, y: 0.1, w: 0.5, h: 0.5 }] }] };
+    j.entries = [e];
+    expect(renderBookHtml(j, BUILT_IN_TEMPLATES[0], { photoSrc: {} })).not.toContain('class="free-item free-photo"');
+  });
+});

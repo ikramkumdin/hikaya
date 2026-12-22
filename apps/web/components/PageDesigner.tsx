@@ -405,7 +405,7 @@ export function PageDesigner({
                 >
                   {it.kind === 'photo' ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    s ? <img src={s} alt="" draggable={false} style={{ objectFit: it.fit ?? 'cover' }} /> : <div className="pd-empty">{p ? '' : 'Photo'}</div>
+                    s ? <img src={s} alt="" draggable={false} style={{ objectFit: it.fit ?? 'cover' }} /> : <div className="pd-empty"><span>Add a photo<small>won&apos;t print</small></span></div>
                   ) : (
                     <div className="pd-words" style={camel(freeTextCss(it, t, m, fonts))}>{freeText(it, entry) || (it.bind ? `(${BIND_LABELS[it.bind]} is empty)` : '')}</div>
                   )}

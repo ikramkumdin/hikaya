@@ -90,7 +90,14 @@ export default function Home() {
   async function onImport(f: File | undefined) {
     if (!f) return;
     try {
-      const added = await importFile(f);
+      const added = await importFile(f, (titles) => {
+        const names = titles.length === 1 ? `"${titles[0]}" is` : `${titles.length} of these journals (${titles.slice(0, 3).map((t) => `"${t}"`).join(', ')}${titles.length > 3 ? '…' : ''}) are`;
+        return confirm(
+          `${names} already in your library.\n\nOK: replace ${titles.length === 1 ? 'it' : 'them'} with the version in this file.\nCancel: keep both (the imported one is labelled "(copy)").`,
+        )
+          ? 'replace'
+          : 'copy';
+      });
       if (added.length === 1) router.push(`/journal?id=${added[0].id}`);
       else {
         alert(`Restored ${added.length} journals.`);
@@ -154,7 +161,7 @@ export default function Home() {
           <div>
             <b>{needsBackup(journals) ? 'Time for a backup' : 'Your journals live on this device'}</b>
             <p className="small muted">
-              {lastSaved ? `Last backup ${ago(lastSaved)}. ` : 'No backup yet. '}
+              {lastSaved ? `Backup file created ${ago(lastSaved)}. ` : 'No backup yet. '}
               One file holds every journal and photo. Save it to Google Drive (on iPhone: Share → Drive), and use Import to restore it.
             </p>
           </div>

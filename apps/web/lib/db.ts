@@ -160,20 +160,30 @@ export async function exportBackup(templates: BookTemplate[]): Promise<{ blob: B
   return { blob: new Blob([JSON.stringify(backup)], { type: 'application/json' }), count: journals.length };
 }
 
-/** Import a single .journal.json or a full Hikaya backup. Returns the journals that were added. */
-export async function importFile(file: Blob): Promise<Journal[]> {
+/**
+ * What to do with journals that are already in the library: 'replace' them with the file's version,
+ * or keep both (the imported one is labelled "(copy)"). Asked once per file, before anything is written.
+ */
+export type ImportChoice = 'replace' | 'copy';
+
+/** Import a single .journal.json or a full Hikaya backup. Returns the journals that were added or replaced. */
+export async function importFile(file: Blob, onConflict: (titles: string[]) => ImportChoice | Promise<ImportChoice> = () => 'copy'): Promise<Journal[]> {
   let data: { format?: string; bundles?: JournalBundle[] };
   try {
     data = JSON.parse(await file.text());
   } catch {
     throw new Error('This file could not be read. Choose a .journal.json file or a Hikaya backup.');
   }
-  if (data.format === 'hikaya-backup') {
-    const out: Journal[] = [];
-    for (const b of data.bundles ?? []) out.push(await importBundleData(b));
-    return out;
+  const bundles = data.format === 'hikaya-backup' ? data.bundles ?? [] : [data as unknown as JournalBundle];
+  for (const b of bundles) {
+    if (b?.format !== 'travel-journal' || !b.journal) throw new Error('This is not a Hikaya journal file.');
   }
-  return [await importBundleData(data as unknown as JournalBundle)];
+  const existing = new Map((await listJournals()).map((j) => [j.id, j]));
+  const clashes = bundles.filter((b) => existing.has(b.journal.id));
+  const choice = clashes.length ? await onConflict(clashes.map((b) => existing.get(b.journal.id)!.title || 'Untitled journal')) : 'copy';
+  const out: Journal[] = [];
+  for (const b of bundles) out.push(await importBundleData(b, existing.get(b.journal.id), choice));
+  return out;
 }
 
 export async function importBundle(file: Blob): Promise<Journal> {
@@ -181,25 +191,46 @@ export async function importBundle(file: Blob): Promise<Journal> {
   return j;
 }
 
-async function importBundleData(bundle: JournalBundle): Promise<Journal> {
-  if (bundle.format !== 'travel-journal' || !bundle.journal) throw new Error('This is not a Hikaya journal file.');
+async function importBundleData(bundle: JournalBundle, old: Journal | undefined, choice: ImportChoice): Promise<Journal> {
   const remap = new Map<string, string>();
-  for (const [ref, dataUrl] of Object.entries(bundle.photos)) {
+  for (const [ref, dataUrl] of Object.entries(bundle.photos ?? {})) {
     const blob = await (await fetch(dataUrl)).blob();
     const id = uid('p_');
     await tx('photos', 'readwrite', (s) => s.put({ id, blob }));
     remap.set(ref, id);
   }
   const fix = (p?: PhotoRef) => (p ? { ...p, ref: remap.get(p.ref) ?? p.ref } : p);
-  for (const t of bundle.templates ?? []) await saveTemplate(t);
+  const replace = !!old && choice === 'replace';
+  // keep the file's id when nothing clashes, so importing the same file again is recognised
+  const id = old && !replace ? uid('j_') : bundle.journal.id;
+  let templateId = bundle.journal.templateId;
+  const ownStyles = new Set((await listCustomTemplates()).map((t) => t.id));
+  for (const t of bundle.templates ?? []) {
+    if (t.builtIn) continue;
+    if (ownStyles.has(t.id) && !replace) {
+      // never overwrite a design that is already here (another journal may be using it): save the file's as a new one
+      const copy = { ...t, id: `t_${id}` };
+      await saveTemplate(copy);
+      if (t.id === templateId) templateId = copy.id;
+    } else {
+      await saveTemplate(t);
+    }
+  }
   const now = new Date().toISOString();
   const j: Journal = {
     ...bundle.journal,
-    id: uid('j_'),
+    id,
+    title: old && !replace ? `${bundle.journal.title || 'Untitled journal'} (copy)` : bundle.journal.title,
+    templateId,
     coverPhoto: fix(bundle.journal.coverPhoto),
     entries: bundle.journal.entries.map((e) => ({ ...e, photos: e.photos.map((p) => fix(p)!) })),
     updatedAt: now,
   };
   await saveJournal(j);
+  if (replace && old) {
+    // drop the replaced version's photos that nothing uses any more
+    const used = new Set((await listJournals()).flatMap(photoIds));
+    for (const pid of photoIds(old)) if (!used.has(pid)) await tx('photos', 'readwrite', (s) => s.delete(pid));
+  }
   return j;
 }
