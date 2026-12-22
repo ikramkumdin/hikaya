@@ -1,0 +1,155 @@
+'use client';
+/**
+ * Local-first storage in the browser (IndexedDB).
+ * journals: Journal JSON · photos: { id, blob } · templates: custom BookTemplate JSON
+ */
+import type { BookTemplate, Journal, JournalBundle, PhotoRef } from '@tj/core';
+import { uid, placeholderPhoto } from '@tj/core';
+
+const DB_NAME = 'travel-journal';
+const VERSION = 1;
+type Store = 'journals' | 'photos' | 'templates';
+
+let dbPromise: Promise<IDBDatabase> | null = null;
+
+function open(): Promise<IDBDatabase> {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      for (const s of ['journals', 'photos', 'templates'] as Store[]) {
+        if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { keyPath: 'id' });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  return dbPromise;
+}
+
+function tx<T>(store: Store, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  return open().then(
+    (db) =>
+      new Promise<T>((resolve, reject) => {
+        const t = db.transaction(store, mode);
+        const req = fn(t.objectStore(store));
+        t.oncomplete = () => resolve(req.result);
+        t.onerror = () => reject(t.error);
+        t.onabort = () => reject(t.error);
+      }),
+  );
+}
+
+// ---------------------------------------------------------------- journals
+
+export async function listJournals(): Promise<Journal[]> {
+  const all = await tx<Journal[]>('journals', 'readonly', (s) => s.getAll());
+  return all.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+export const getJournal = (id: string) => tx<Journal | undefined>('journals', 'readonly', (s) => s.get(id));
+export const saveJournal = (j: Journal) => tx('journals', 'readwrite', (s) => s.put(j));
+
+export async function deleteJournal(j: Journal) {
+  await tx('journals', 'readwrite', (s) => s.delete(j.id));
+  // remove photos that no other journal uses
+  const others = await listJournals();
+  const used = new Set(others.flatMap(photoIds));
+  for (const id of photoIds(j)) if (!used.has(id)) await tx('photos', 'readwrite', (s) => s.delete(id));
+}
+
+function photoIds(j: Journal) {
+  return [j.coverPhoto, ...j.entries.flatMap((e) => e.photos)].filter(Boolean).map((p) => p!.ref);
+}
+
+// ---------------------------------------------------------------- templates
+
+export const listCustomTemplates = () => tx<BookTemplate[]>('templates', 'readonly', (s) => s.getAll());
+export const saveTemplate = (t: BookTemplate) => tx('templates', 'readwrite', (s) => s.put(t));
+export const deleteTemplate = (id: string) => tx('templates', 'readwrite', (s) => s.delete(id));
+
+// ---------------------------------------------------------------- photos
+
+const MAX_EDGE = 2400; // big enough for a 300 dpi A5 page, small enough to stay fast
+
+/** Resize, store, and return a PhotoRef. */
+export async function addPhoto(file: Blob): Promise<PhotoRef> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+  const w = Math.round(bitmap.width * scale);
+  const h = Math.round(bitmap.height * scale);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, w, h);
+  bitmap.close();
+  const blob = await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('Could not read photo'))), 'image/jpeg', 0.88));
+  const id = uid('p_');
+  await tx('photos', 'readwrite', (s) => s.put({ id, blob }));
+  return { id, ref: id, width: w, height: h };
+}
+
+const urlCache = new Map<string, string>();
+
+export async function photoUrl(ref: string): Promise<string> {
+  const hit = urlCache.get(ref);
+  if (hit) return hit;
+  if (ref.startsWith('sample_')) return placeholderPhoto(Number(ref.slice(7)) || 0);
+  const row = await tx<{ id: string; blob: Blob } | undefined>('photos', 'readonly', (s) => s.get(ref));
+  if (!row) return '';
+  const url = URL.createObjectURL(row.blob);
+  urlCache.set(ref, url);
+  return url;
+}
+
+export async function photoUrls(photos: PhotoRef[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  await Promise.all(photos.map(async (p) => (out[p.id] = await photoUrl(p.ref))));
+  return out;
+}
+
+// ---------------------------------------------------------------- bundles (move a journal between devices)
+
+function blobToDataUrl(b: Blob): Promise<string> {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result as string);
+    r.onerror = () => rej(r.error);
+    r.readAsDataURL(b);
+  });
+}
+
+export async function exportBundle(j: Journal, templates: BookTemplate[]): Promise<Blob> {
+  const photos: Record<string, string> = {};
+  for (const p of [j.coverPhoto, ...j.entries.flatMap((e) => e.photos)]) {
+    if (!p || photos[p.ref]) continue;
+    const row = await tx<{ blob: Blob } | undefined>('photos', 'readonly', (s) => s.get(p.ref));
+    if (row) photos[p.ref] = await blobToDataUrl(row.blob);
+  }
+  const bundle: JournalBundle = { format: 'travel-journal', version: 1, journal: j, templates: templates.filter((t) => t.id === j.templateId && !t.builtIn), photos };
+  return new Blob([JSON.stringify(bundle)], { type: 'application/json' });
+}
+
+export async function importBundle(file: Blob): Promise<Journal> {
+  const bundle = JSON.parse(await file.text()) as JournalBundle;
+  if (bundle.format !== 'travel-journal' || !bundle.journal) throw new Error('This is not a Travel Journal file.');
+  const remap = new Map<string, string>();
+  for (const [ref, dataUrl] of Object.entries(bundle.photos)) {
+    const blob = await (await fetch(dataUrl)).blob();
+    const id = uid('p_');
+    await tx('photos', 'readwrite', (s) => s.put({ id, blob }));
+    remap.set(ref, id);
+  }
+  const fix = (p?: PhotoRef) => (p ? { ...p, ref: remap.get(p.ref) ?? p.ref } : p);
+  for (const t of bundle.templates ?? []) await saveTemplate(t);
+  const now = new Date().toISOString();
+  const j: Journal = {
+    ...bundle.journal,
+    id: uid('j_'),
+    coverPhoto: fix(bundle.journal.coverPhoto),
+    entries: bundle.journal.entries.map((e) => ({ ...e, photos: e.photos.map((p) => fix(p)!) })),
+    updatedAt: now,
+  };
+  await saveJournal(j);
+  return j;
+}
