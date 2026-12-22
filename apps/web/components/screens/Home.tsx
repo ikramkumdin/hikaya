@@ -3,15 +3,16 @@ import { use, useEffect, useRef, useState } from 'react';
 import { browser } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { BUILT_IN_TEMPLATES, SAMPLE_JOURNAL, formatRange, samplePhotoSrc, uid, type Journal, type PhotoRef } from '@tj/core';
+import { BUILT_IN_TEMPLATES, SAMPLE_JOURNAL, formatRange, uid, type Journal, type PhotoRef } from '@tj/core';
 import { deleteJournal, exportBackup, importFile, listJournals, photoUrl, saveJournal } from '@/lib/db';
 import { backupFileName, lastBackup, markBackedUp, needsBackup, saveFile } from '@/lib/backup';
 import { useTemplates } from '@/lib/hooks';
 import { useSettings } from '@/lib/settings';
+import { demoPhotoSrc } from '@/lib/demo';
 import { CoverThumb } from '@/components/CoverThumb';
 import { Spread } from '@/components/Spread';
 
-const SAMPLE_SRC = samplePhotoSrc();
+const SAMPLE_SRC = demoPhotoSrc();
 
 function coverPhoto(j: Journal): PhotoRef | undefined {
   return j.coverPhoto ?? j.entries.find((e) => e.photos.length)?.photos[0];

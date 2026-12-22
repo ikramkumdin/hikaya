@@ -31,18 +31,29 @@ export function placeholderPhoto(seed: number, w = 1500, h = 1000): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-function photo(n: number, caption?: string, portrait = false): PhotoRef {
-  return { id: `sample_${n}`, ref: `sample_${n}`, width: portrait ? 1000 : 1500, height: portrait ? 1400 : 1000, caption };
+/** Demo photo slots. Each app supplies the picture for `sample_N` (the web app ships real photos; anywhere else falls back to a drawn placeholder). */
+export const SAMPLE_PHOTOS = [
+  { file: 'entoto.jpg', width: 335, height: 597 },
+  { file: 'bishoftu-lake.jpg', width: 678, height: 452 },
+  { file: 'bishoftu-resort.jpg', width: 447, height: 447 },
+  { file: 'highland-forest.jpg', width: 678, height: 452 },
+  { file: 'erta-ale.jpg', width: 586, height: 522 },
+  { file: 'dallol.jpg', width: 678, height: 452 },
+] as const;
+
+function photo(n: number, caption?: string): PhotoRef {
+  const { width, height } = SAMPLE_PHOTOS[n];
+  return { id: `sample_${n}`, ref: `sample_${n}`, width, height, caption };
 }
 
 export const SAMPLE_JOURNAL: Journal = {
   id: 'sample',
-  title: 'Highlands & Crater Lakes',
-  subtitle: 'Three weekends around Addis Ababa',
-  destination: 'Ethiopian Highlands',
+  title: 'From the Highlands to the Danakil',
+  subtitle: 'Four journeys across Ethiopia',
+  destination: 'Ethiopia',
   author: 'Ekram',
   startDate: '2026-12-19',
-  endDate: '2027-01-10',
+  endDate: '2027-01-24',
   dedication: 'For everyone who said yes to the early alarm.',
   templateId: 'editorial',
   coverPhoto: photo(0),
@@ -57,7 +68,7 @@ export const SAMPLE_JOURNAL: Journal = {
       elevation: '3,200 m',
       coordinates: '9.10° N, 38.76° E',
       layout: 'hero',
-      photos: [photo(0, 'The city waking up below the eucalyptus forest'), photo(5, 'Trail markers'), photo(1, 'Fog in the valley')],
+      photos: [photo(0, 'First light over the hills from the viewpoint')],
       text:
         'We left at five, when the city was still dark and quiet. The road up the mountain was cold and the air smelled of eucalyptus and wood smoke.\n\nAt the top the sky turned orange, then gold. Addis spread out below us like a map, and for a few minutes nobody said anything.\n\nWe walked for almost three hours through the forest, stopping every few minutes because the light kept changing. My best photos came before nine, exactly as planned.',
       highlight: 'For a few minutes nobody said anything.',
@@ -70,27 +81,38 @@ export const SAMPLE_JOURNAL: Journal = {
       elevation: '1,900 m',
       coordinates: '8.75° N, 38.98° E',
       layout: 'full-bleed',
-      photos: [photo(2), photo(3, 'Lake Hora'), photo(1, 'Birds at the shore'), photo(2, 'Reflections at sunset')],
+      photos: [photo(1, 'One of the crater lakes'), photo(2, 'The lakeside from above')],
       text:
-        'Bishoftu is less than an hour from the city, but it feels like another world. Each crater holds its own lake, and each lake has its own colour.\n\nWe walked around Lake Hora in the afternoon and waited for golden hour. The water became a mirror and the birds came down to the shore.',
+        'Bishoftu is less than an hour from the city, but it feels like another world. Each crater holds its own lake, and each lake has its own colour.\n\nWe walked around the lake in the afternoon and waited for golden hour. The water became a mirror and the birds came down to the shore.',
     },
     {
       id: 'e3',
       title: 'Into the Old Forest',
       date: '2027-01-10',
-      location: 'Menagesha Suba',
+      location: 'Ethiopian Highlands',
       elevation: '2,900 m',
-      coordinates: '8.97° N, 38.55° E',
       layout: 'side-by-side',
-      photos: [photo(5, 'Light through the junipers', true), photo(1), photo(5)],
+      photos: [photo(3, 'Forest climbing up to the peaks')],
       text:
-        'Menagesha is one of the oldest protected forests in Africa. The trees are huge and the light comes down in thin lines.\n\nThis was my macro day: moss, bark, tiny flowers and one very patient beetle.',
+        'Some of the oldest forests in Africa grow in these highlands. The trees are huge and the light comes down in thin lines.\n\nThis was my macro day: moss, bark, tiny flowers and one very patient beetle.',
+    },
+    {
+      id: 'e4',
+      title: 'Fire and Salt in the Danakil',
+      date: '2027-01-24',
+      location: 'Erta Ale & Dallol, Afar',
+      elevation: '−125 m',
+      layout: 'text-first',
+      photos: [photo(4, 'The lava lake of Erta Ale at night'), photo(5, 'Salt and colour at Dallol')],
+      text:
+        'We drove down from the highlands for two days, into one of the hottest places on Earth.\n\nAt night we climbed Erta Ale and watched the lava lake: black crust cracking open, red light underneath. The next morning Dallol looked like another planet, with yellow, green and orange pools steaming in the sun.',
+      highlight: 'It looked like the Earth was still being made.',
     },
   ],
 };
 
 export function samplePhotoSrc(): Record<string, string> {
   const out: Record<string, string> = {};
-  for (let i = 0; i < 6; i++) out[`sample_${i}`] = placeholderPhoto(i);
+  for (let i = 0; i < SAMPLE_PHOTOS.length; i++) out[`sample_${i}`] = placeholderPhoto(i);
   return out;
 }

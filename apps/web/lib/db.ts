@@ -5,6 +5,7 @@
  */
 import type { BookTemplate, Journal, JournalBundle, PhotoRef } from '@tj/core';
 import { uid, placeholderPhoto } from '@tj/core';
+import { demoPhotoUrl } from './demo';
 import { keepStorage } from './backup';
 
 const DB_NAME = 'travel-journal';
@@ -103,7 +104,7 @@ const urlCache = new Map<string, string>();
 export async function photoUrl(ref: string): Promise<string> {
   const hit = urlCache.get(ref);
   if (hit) return hit;
-  if (ref.startsWith('sample_')) return placeholderPhoto(Number(ref.slice(7)) || 0);
+  if (ref.startsWith('sample_')) return demoPhotoUrl(ref) ?? placeholderPhoto(Number(ref.slice(7)) || 0);
   const row = await tx<{ id: string; blob: Blob } | undefined>('photos', 'readonly', (s) => s.get(ref));
   if (!row) return '';
   const url = URL.createObjectURL(row.blob);

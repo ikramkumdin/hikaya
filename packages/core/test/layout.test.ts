@@ -151,3 +151,12 @@ describe('layout preview', () => {
     expect(html).not.toContain('\u2063');
   });
 });
+
+describe('book preview', () => {
+  it('styles only the back cover page as the back cover, not the reverse side of each leaf', async () => {
+    const { renderFlipbookHtml } = await import('../src/flipbook');
+    const html = renderFlipbookHtml(SAMPLE_JOURNAL, BUILT_IN_TEMPLATES[0], { photoSrc: {}, webFonts: false });
+    expect(html).toContain('.page.back {');
+    expect(html).not.toMatch(/\n\.back \{/);
+  });
+});

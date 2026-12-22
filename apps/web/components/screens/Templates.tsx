@@ -1,10 +1,11 @@
 'use client';
+import { demoPhotoSrc } from '@/lib/demo';
 import { use, useMemo, useState } from 'react';
 import { browser } from 'react-dom';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  SAMPLE_JOURNAL, customizeTemplate, findTemplate, paginate, renderPaginatedBook, samplePhotoSrc, uid, type BookTemplate,
+  SAMPLE_JOURNAL, customizeTemplate, findTemplate, paginate, renderPaginatedBook, uid, type BookTemplate,
 } from '@tj/core';
 import { deleteTemplate, saveTemplate, saveJournal } from '@/lib/db';
 import { useJournal, usePhotoSrc, useTemplates } from '@/lib/hooks';
@@ -61,7 +62,7 @@ function TemplateCard({ t }: { t: BookTemplate }) {
   );
 }
 
-const SAMPLE_SRC = samplePhotoSrc();
+const SAMPLE_SRC = demoPhotoSrc();
 
 // ------------------------------------------------------------------------------------------
 
@@ -78,7 +79,7 @@ function TemplateDesigner({ baseId, journalId, templates }: { baseId: string; jo
   const set = <K extends keyof BookTemplate>(k: K, v: BookTemplate[K]) => setDraft({ ...t, [k]: v });
 
   const previewJournal = journal && journal.entries.length ? journal : SAMPLE_JOURNAL;
-  const src = journal && journal.entries.length ? photoSrc : samplePhotoSrc();
+  const src = journal && journal.entries.length ? photoSrc : demoPhotoSrc();
   const html = useMemo(() => renderPaginatedBook(previewJournal, t, paginate(previewJournal, t), { photoSrc: src, mode: 'screen' }), [previewJournal, t, src]);
 
   async function save(useIt: boolean) {

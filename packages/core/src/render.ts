@@ -561,7 +561,7 @@ figcaption { font-size: ${m.smallPt}pt; line-height: 1.4; color: ${c.muted}; pad
 .toc-date { color: ${c.muted}; font-size: ${m.smallPt}pt; margin-left: 2mm; }
 .toc-dots { flex: 1; border-bottom: .3mm dotted ${c.muted}; transform: translateY(-1mm); }
 .toc-page { color: ${c.accent}; font-variant-numeric: tabular-nums; }
-.back { background-color: ${c.cover}; color: ${c.coverText}; display: flex; align-items: flex-end; justify-content: center; }
+.page.back { background-color: ${c.cover}; color: ${c.coverText}; display: flex; align-items: flex-end; justify-content: center; }
 .back-inner { position: relative; text-align: center; margin-bottom: ${mm(m.margin * 2)}; }
 .back-title { font-family: ${head}; font-weight: ${t.weights.heading}; font-size: ${round1(m.bodyPt * 1.5)}pt; ${upper ? 'text-transform: uppercase; letter-spacing: .06em;' : ''} }
 .back-author { font-size: ${m.smallPt}pt; margin-top: 2mm; opacity: .8; }
