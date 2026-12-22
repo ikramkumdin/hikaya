@@ -134,7 +134,7 @@ describe('layout preview', () => {
     j.entries.push(empty);
     const out = withLayoutPreview(j, 'e_empty');
     const e = out.entries.find((x) => x.id === 'e_empty')!;
-    expect(e.photos).toHaveLength(6);
+    expect(e.photos).toHaveLength(4);
     expect(e.photos.every(isGhost)).toBe(true);
     expect(e.text.length).toBeGreaterThan(40);
     expect(out.entries.filter((x) => x.id !== 'e_empty')).toEqual(j.entries.filter((x) => x.id !== 'e_empty'));
@@ -149,6 +149,26 @@ describe('layout preview', () => {
     expect(html).toContain('missing ghost');
     expect(html).toContain('class="ghost"');
     expect(html).not.toContain('\u2063');
+  });
+});
+
+describe('grid and story-first layouts', () => {
+  const t = BUILT_IN_TEMPLATES[0];
+  const two = (layout: 'grid' | 'text-first') => {
+    const j = structuredClone(SAMPLE_JOURNAL);
+    j.entries = [{ ...j.entries[1], layout }];
+    return j;
+  };
+  const photoBlocks = (j: typeof SAMPLE_JOURNAL) => paginate(j, t).pages.flatMap((p) => ('blocks' in p ? p.blocks ?? [] : [])).filter((b) => b.type === 'photos') as { arrangement: string; photos: unknown[] }[];
+  it('look different with the same two photos', () => {
+    expect(photoBlocks(two('grid')).map((b) => b.arrangement)).toEqual(['row']);
+    expect(photoBlocks(two('text-first')).map((b) => b.arrangement)).toEqual(['single', 'single']);
+  });
+  it('the grid preview always shows four frames', () => {
+    const out = withLayoutPreview(two('grid'), two('grid').entries[0].id);
+    expect(out.entries[0].photos).toHaveLength(4);
+    expect(out.entries[0].photos.filter(isGhost)).toHaveLength(2);
+    expect(photoBlocks(out).map((b) => b.arrangement)).toEqual(['grid']);
   });
 });
 

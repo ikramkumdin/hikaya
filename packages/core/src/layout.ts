@@ -324,19 +324,38 @@ function paginateEntry(e: JournalEntry, t: BookTemplate, m: Metrics): Page[] {
   }
 
   // 4. remaining photos
-  if (photos.length && current && free() >= m.contentH * 0.38) {
-    const take = photos.splice(0, Math.min(2, photos.length));
-    // captions are drawn inside the block height
-    const h = Math.min(free(), m.contentH * 0.55);
-    push({ type: 'photos', photos: take, arrangement: take.length === 1 ? 'single' : 'row', heightMm: h });
-  }
-  const perPage = layout === 'text-first' ? 2 : 4;
-  while (photos.length) {
-    const take = photos.splice(0, perPage);
-    newPage();
-    const arrangement: PhotoArrangement =
-      take.length === 1 ? 'single' : take.length === 2 ? (bothPortrait(take) ? 'row' : 'stack') : take.length === 3 ? 'trio' : 'grid';
-    push({ type: 'photos', photos: take, arrangement, heightMm: m.contentH });
+  const arrange = (take: PhotoRef[]): PhotoArrangement =>
+    take.length === 1 ? 'single' : take.length === 2 ? (bothPortrait(take) ? 'row' : 'stack') : take.length === 3 ? 'trio' : 'grid';
+  if (layout === 'grid') {
+    // a photo grid: up to four photos per block, side by side (2 = a pair, 3 = one big + two, 4 = 2×2)
+    while (photos.length) {
+      if (!current || free() < m.contentH * 0.45) newPage();
+      const take = photos.splice(0, 4);
+      const arrangement: PhotoArrangement = take.length === 1 ? 'single' : take.length === 2 ? 'row' : take.length === 3 ? 'trio' : 'grid';
+      push({ type: 'photos', photos: take, arrangement, heightMm: free() });
+    }
+  } else if (layout === 'text-first') {
+    // story first, then each photo shown big, one under the story and the rest one or two per page
+    if (photos.length && current && free() >= m.contentH * 0.3) {
+      push({ type: 'photos', photos: photos.splice(0, 1), arrangement: 'single', heightMm: Math.min(free(), m.contentH * 0.6) });
+    }
+    while (photos.length) {
+      const take = photos.splice(0, 2);
+      newPage();
+      push({ type: 'photos', photos: take, arrangement: take.length === 1 ? 'single' : 'stack', heightMm: m.contentH });
+    }
+  } else {
+    if (photos.length && current && free() >= m.contentH * 0.38) {
+      const take = photos.splice(0, Math.min(2, photos.length));
+      // captions are drawn inside the block height
+      const h = Math.min(free(), m.contentH * 0.55);
+      push({ type: 'photos', photos: take, arrangement: take.length === 1 ? 'single' : 'row', heightMm: h });
+    }
+    while (photos.length) {
+      const take = photos.splice(0, 4);
+      newPage();
+      push({ type: 'photos', photos: take, arrangement: arrange(take), heightMm: m.contentH });
+    }
   }
 
   if (!pages.length) newPage();
