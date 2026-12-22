@@ -9,7 +9,7 @@ export const GHOST_REF = 'ghost_';
 /** paragraphs that start with this mark are drawn as faint placeholder text */
 export const GHOST_MARK = '\u2063';
 
-const GHOST_PHOTOS: Record<EntryLayout, number> = { hero: 1, 'full-bleed': 1, 'side-by-side': 1, grid: 4, 'text-first': 1 };
+const GHOST_PHOTOS: Record<EntryLayout, number> = { hero: 1, 'full-bleed': 1, 'side-by-side': 1, grid: 4, 'text-first': 1, custom: 0 };
 
 const GHOST_TEXT = [
   'Your story for this day goes here. Write what happened, where you went and who you were with.',
@@ -20,7 +20,7 @@ export const isGhost = (p: PhotoRef) => p.ref.startsWith(GHOST_REF);
 
 export function withLayoutPreview(journal: Journal, entryId: string | null): Journal {
   const e = entryId ? journal.entries.find((x) => x.id === entryId) : undefined;
-  if (!e) return journal;
+  if (!e || e.layout === 'custom') return journal;
   const ghost = (i: number): PhotoRef => ({ id: `${GHOST_REF}${e.id}_${i}`, ref: `${GHOST_REF}${i}`, width: 1500, height: 1000 });
   // a photo grid with fewer than four photos shows empty frames for the rest, so its shape is clear
   const want = e.layout === 'grid' ? Math.max(4, Math.ceil(e.photos.length / 4) * 4) : e.photos.length ? 0 : GHOST_PHOTOS[e.layout] ?? 1;

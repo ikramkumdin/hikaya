@@ -5,6 +5,8 @@ import {
   type Block, type Book, type Metrics, type Page, type PhotoArrangement,
 } from './layout';
 import { GHOST_MARK, GHOST_REF } from './preview';
+import { boxCss, cssText, freePhoto, freePhotoCss, freeText, freeTextCss } from './free';
+import type { FreePage } from './types';
 
 export const APP_NAME = 'Hikaya';
 
@@ -98,13 +100,23 @@ const ETHIOPIC = /[\u1200-\u139F\u2D80-\u2DDF\uAB00-\uAB2F]/;
 
 /** Amharic / Tigrinya text gets a matching Ethiopic font (serif with serif, sans with sans). */
 export function hasEthiopic(j: Journal): boolean {
-  const all = [j.title, j.subtitle, j.destination, j.author, j.dedication, ...j.entries.flatMap((e) => [e.title, e.text, e.location, e.highlight, ...e.photos.map((p) => p.caption)])];
+  const all = [j.title, j.subtitle, j.destination, j.author, j.dedication, ...j.entries.flatMap((e) => [e.title, e.text, e.location, e.highlight, ...e.photos.map((p) => p.caption), ...(e.pages ?? []).flatMap((pg) => pg.items.map((i) => i.text))])];
   return all.some((s) => !!s && ETHIOPIC.test(s));
 }
 
 function stack(font: BookTemplate['fonts']['heading'], ethiopic: boolean) {
   const f = FONTS[font];
   return ethiopic ? f.css.replace(/, (serif|sans-serif|cursive|monospace)$/, `, '${ETHIOPIC_PAIR[f.kind].family}', $1`) : f.css;
+}
+
+/** The Google Fonts stylesheet for a template (the web page editor loads it too). */
+export function googleFontsHref(t: BookTemplate, ethiopic = false): string {
+  const fams = new Set([FONTS[t.fonts.heading].google, FONTS[t.fonts.body].google].filter(Boolean) as string[]);
+  if (ethiopic) {
+    fams.add(ETHIOPIC_PAIR[FONTS[t.fonts.heading].kind].google);
+    fams.add(ETHIOPIC_PAIR[FONTS[t.fonts.body].kind].google);
+  }
+  return fams.size ? `https://fonts.googleapis.com/css2?${[...fams].map((f) => `family=${f}`).join('&')}&display=block` : '';
 }
 
 function googleFontsLink(t: BookTemplate, ethiopic = false) {
@@ -169,6 +181,7 @@ function renderPage(ctx: Ctx, page: Page, n: number): string {
       return pageShell(ctx, 'contents', n, contentsBody(ctx, page));
     case 'entry':
       if (page.fullBleed) return fullBleedPage(ctx, page.fullBleed.photo, page.fullBleed.entry);
+      if (page.free) return freePage(ctx, page.free.page, page.free.entry, n);
       return pageShell(ctx, 'entry', n, page.blocks.map((b, i) => renderBlock(ctx, b, page.blocks[i - 1])).join(''));
     case 'blank':
       return `<section class="page blank"></section>`;
@@ -306,6 +319,26 @@ function fullBleedPage(ctx: Ctx, photo: PhotoRef, e: JournalEntry) {
   <div class="fb-words">${kicker(ctx, e)}${meta(e)}<h2 class="fb-title">${esc(e.title || 'Untitled')}</h2></div></section>`;
 }
 
+/** A hand-designed page: every box sits exactly where the user put it. */
+function freePage(ctx: Ctx, page: FreePage, e: JournalEntry, n: number) {
+  const { t, m } = ctx;
+  const fonts = { heading: stack(t.fonts.heading, ctx.ethiopic), body: stack(t.fonts.body, ctx.ethiopic) };
+  const frame = cssText(freePhotoCss(t));
+  const items = page.items
+    .map((it) => {
+      if (it.kind === 'photo') {
+        const p = freePhoto(it, e);
+        const s = p ? ctx.src(p) : '';
+        const inner = s ? `<img src="${esc(s)}" alt="${esc(p!.caption)}" style="object-fit:${it.fit ?? 'cover'}">` : '<div class="missing"></div>';
+        return `<div class="free-item free-photo" style="${boxCss(it)};${frame}">${inner}</div>`;
+      }
+      return `<div class="free-item free-text" style="${boxCss(it)};${cssText(freeTextCss(it, t, m, fonts))}">${esc(freeText(it, e))}</div>`;
+    })
+    .join('');
+  const folio = t.showPageNumbers ? `<div class="folio">${t.personality === 'editorial' ? `<span>${esc(ctx.journal.title)}</span>` : ''}${n}</div>` : '';
+  return `<section class="page entry free">${items}${folio}</section>`;
+}
+
 function backPage(ctx: Ctx) {
   const j = ctx.journal;
   return `<section class="page back">${ctx.t.personality === 'expedition' ? '<div class="topo-layer"></div>' : ''}${ctx.t.texture ? '<div class="paper-layer"></div>' : ''}<div class="back-inner"><div class="back-title">${esc(j.title || 'My Travel Journal')}</div>
@@ -439,6 +472,8 @@ img { display: block; }
 .missing.ghost { display: flex; align-items: center; justify-content: center; background: ${c.muted}14; outline: .35mm dashed ${c.muted}99; outline-offset: -.35mm; color: ${c.muted}; font-family: ${body}; font-size: ${m.smallPt}pt; letter-spacing: .2em; text-transform: uppercase; }
 .fullbleed .missing.ghost { background: ${c.muted}30; }
 p.ghost { color: ${c.muted}; opacity: .75; font-style: italic; }
+.free-item { position: absolute; box-sizing: border-box; margin: 0; }
+.free-photo img, .free-photo .missing { width: 100%; height: 100%; display: block; }
 img.bleed, .bleed.missing { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .topo-layer { position: absolute; inset: 0; background-image: ${topoSvg(c.coverText)}; background-size: cover; opacity: .22; pointer-events: none; }
 .page:not(.cover):not(.back) .topo-layer { background-image: ${topoSvg(c.accent)}; opacity: .10; }

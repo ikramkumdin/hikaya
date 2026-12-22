@@ -13,7 +13,38 @@ export type EntryLayout =
   | 'full-bleed' // photo fills the whole page, title on top of it, text follows
   | 'side-by-side' // photo left, text right
   | 'grid' // title + text, then a grid of 2–4 photos
-  | 'text-first'; // text first, photos after
+  | 'text-first' // text first, photos after
+  | 'custom'; // pages the user designs by hand: photos and text boxes placed anywhere
+
+/** A box on a custom page. Position and size are fractions (0–1) of the page, so they survive page-size changes. */
+export interface FreeItem {
+  id: string;
+  kind: 'photo' | 'text';
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** photo boxes: which of the memory's photos (PhotoRef.id); empty = an empty frame */
+  photoId?: string;
+  /** photos: fill the box and crop (default), or show the whole photo */
+  fit?: 'cover' | 'contain';
+  /** text boxes: own words, or a live link to the memory's title, story, etc. */
+  text?: string;
+  bind?: 'title' | 'story' | 'meta' | 'quote';
+  role?: 'heading' | 'body' | 'label';
+  /** points */
+  size?: number;
+  align?: 'left' | 'center' | 'right';
+  color?: 'text' | 'accent' | 'muted' | 'light';
+  bold?: boolean;
+  italic?: boolean;
+}
+
+/** One hand-designed page. Items are drawn in order, so later items sit on top. */
+export interface FreePage {
+  id: string;
+  items: FreeItem[];
+}
 
 export interface JournalEntry {
   id: string;
@@ -28,6 +59,8 @@ export interface JournalEntry {
   highlight?: string; // optional pull-quote
   photos: PhotoRef[];
   layout: EntryLayout;
+  /** the pages of a 'custom' memory */
+  pages?: FreePage[];
 }
 
 export type PageSizeId = 'A5' | 'A4' | 'Letter' | 'Square';

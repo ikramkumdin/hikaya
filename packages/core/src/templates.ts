@@ -39,6 +39,7 @@ export const LAYOUTS: Record<EntryLayout, { label: string; hint: string }> = {
   'side-by-side': { label: 'Side by side', hint: 'Photo and text next to each other' },
   grid: { label: 'Photo grid', hint: 'Story, then 2–4 photos' },
   'text-first': { label: 'Story first', hint: 'Text first, photos after' },
+  custom: { label: 'Custom', hint: 'Place photos and text anywhere, page by page' },
 };
 
 const base = {

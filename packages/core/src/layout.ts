@@ -4,8 +4,9 @@
  * size and an average character width per font family, with a safety margin, so the
  * same pages come out on web (browser print) and mobile (expo-print).
  */
-import type { BookTemplate, Journal, JournalEntry, PhotoRef } from './types';
+import type { BookTemplate, FreePage, Journal, JournalEntry, PhotoRef } from './types';
 import { FONTS, PAGE_SIZES, normalizeTemplate } from './templates';
+import { customPages } from './free';
 
 export const PT_TO_MM = 0.3528;
 export const LINE_HEIGHT = 1.55;
@@ -74,7 +75,7 @@ export type Page =
   | { kind: 'cover' }
   | { kind: 'title' }
   | { kind: 'contents'; items: { entryId: string; title: string; date?: string; page: number }[]; first: boolean }
-  | { kind: 'entry'; entryId: string; blocks: Block[]; fullBleed?: { photo: PhotoRef; entry: JournalEntry } }
+  | { kind: 'entry'; entryId: string; blocks: Block[]; fullBleed?: { photo: PhotoRef; entry: JournalEntry }; free?: { page: FreePage; entry: JournalEntry } }
   | { kind: 'blank' }
   | { kind: 'back' };
 
@@ -251,6 +252,7 @@ export function paginate(journal: Journal, template: BookTemplate): Book {
 }
 
 function paginateEntry(e: JournalEntry, t: BookTemplate, m: Metrics): Page[] {
+  if (e.layout === 'custom') return customPages(e, m).map((page) => ({ kind: 'entry', entryId: e.id, blocks: [], free: { page, entry: e } }));
   const pages: Page[] = [];
   let paragraphs = splitParagraphs(e.text);
   let photos = [...e.photos];

@@ -6,3 +6,4 @@ export * from './factory';
 export * from './sample';
 export * from './flipbook';
 export * from './preview';
+export * from './free';

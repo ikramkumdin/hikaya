@@ -13,6 +13,7 @@ export function LayoutIcon({ layout }: { layout: EntryLayout }) {
       {layout === 'full-bleed' && (<><rect x="0.5" y="0.5" width="33" height="43" rx="2" fill={photo} /><rect x="4" y="34" width="18" height="3" fill="#fff" /></>)}
       {layout === 'side-by-side' && (<><rect x="4" y="4" width="20" height="2.5" fill="#999" /><rect x="4" y="10" width="12" height="16" fill={photo} />{lines(18, 10, 12, 5)}</>)}
       {layout === 'grid' && (<>{lines(4, 4, 26, 3)}<rect x="4" y="17" width="12.5" height="10" fill={photo} /><rect x="17.5" y="17" width="12.5" height="10" fill={photo} /><rect x="4" y="29" width="12.5" height="10" fill={photo} /><rect x="17.5" y="29" width="12.5" height="10" fill={photo} /></>)}
+      {layout === 'custom' && (<><rect x="5" y="5" width="14" height="11" fill={photo} transform="rotate(-6 12 10)" /><rect x="15" y="19" width="14" height="10" fill={photo} transform="rotate(5 22 24)" />{lines(5, 33, 18, 2)}<rect x="22" y="5" width="8" height="2" fill="#999" /></>)}
       {layout === 'text-first' && (<>{lines(4, 4, 26, 6)}<rect x="4" y="28" width="26" height="12" fill={photo} /></>)}
     </svg>
   );

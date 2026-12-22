@@ -191,3 +191,34 @@ describe('demo photos', () => {
     expect(builtInPlaceholder('sample_3')).toMatch(/^data:image\/svg/);
   });
 });
+
+describe('custom pages', () => {
+  const t = BUILT_IN_TEMPLATES[0];
+  it('starts a memory switched to Custom with its title, photo and story', async () => {
+    const { renderBookHtml } = await import('../src');
+    const j = structuredClone(SAMPLE_JOURNAL);
+    j.entries = [{ ...j.entries[1], layout: 'custom' }];
+    const book = paginate(j, t);
+    const entryPages = book.pages.filter((p) => p.kind === 'entry');
+    expect(entryPages).toHaveLength(1);
+    const html = renderBookHtml(j, t, { photoSrc: { [j.entries[0].photos[0].id]: 'x.jpg' } });
+    expect(html).toContain('free-photo');
+    expect(html).toContain('The Crater Lakes of Bishoftu');
+    expect(html).toContain('Bishoftu is less than an hour');
+  });
+  it('places each box where the user put it, one book page per custom page', async () => {
+    const { renderBookHtml } = await import('../src');
+    const j = structuredClone(SAMPLE_JOURNAL);
+    const e = { ...j.entries[1], layout: 'custom' as const };
+    e.pages = [
+      { id: 'p1', items: [{ id: 'a', kind: 'text', text: 'Hello <there>', x: 0.25, y: 0.5, w: 0.5, h: 0.1, size: 14 }] },
+      { id: 'p2', items: [{ id: 'b', kind: 'photo', photoId: e.photos[1].id, x: 0, y: 0, w: 1, h: 1 }] },
+    ];
+    j.entries = [e];
+    expect(paginate(j, t).pages.filter((p) => p.kind === 'entry')).toHaveLength(2);
+    const html = renderBookHtml(j, t, { photoSrc: {} });
+    expect(html).toContain('left:25%;top:50%;width:50%;height:10%');
+    expect(html).toContain('Hello &lt;there&gt;');
+    expect(html).toContain('font-size:14pt');
+  });
+});

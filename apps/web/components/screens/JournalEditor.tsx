@@ -4,13 +4,14 @@ import { browser } from 'react-dom';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
-  LAYOUTS, withLayoutPreview, createEntry, findTemplate, formatDate, moveItem, paginate, renderFlipbookHtml, renderPaginatedBook,
+  LAYOUTS, metrics, normalizeTemplate, starterPage, withLayoutPreview, createEntry, findTemplate, formatDate, moveItem, paginate, renderFlipbookHtml, renderPaginatedBook,
   type BookTemplate, type EntryLayout, type Journal, type JournalEntry, type PhotoRef,
 } from '@tj/core';
 import { addPhoto, saveTemplate } from '@/lib/db';
 import { useDebounced, useJournal, usePhotoSrc, useTemplates } from '@/lib/hooks';
 import { BookFrame } from '@/components/BookFrame';
 import { LayoutIcon } from '@/components/LayoutIcon';
+import { PageDesigner } from '@/components/PageDesigner';
 import { TemplateControls, TemplatePicker } from '@/components/TemplateControls';
 import { TitleField } from '@/components/TitleField';
 
@@ -150,13 +151,17 @@ export default function JournalEditor() {
       <section className="book-pane" ref={paneRef}>
         <div className="book-bar">
           <div className="seg">
-            <button className={view === 'pages' ? 'on' : ''} onClick={() => setView('pages')}>Pages</button>
+            <button className={view === 'pages' ? 'on' : ''} onClick={() => setView('pages')}>{entry?.layout === 'custom' ? 'Design page' : 'Pages'}</button>
             <button className={view === 'book' ? 'on' : ''} onClick={() => setView('book')}>Book preview</button>
           </div>
           <span className="spacer" />
           <Link className="btn small primary" href={`/book?id=${journal.id}`}>Export PDF</Link>
         </div>
-        {html && <BookFrame html={html} title="Live book preview" />}
+        {entry?.layout === 'custom' && view === 'pages' && template ? (
+          <PageDesigner key={entry.id} entry={entry} setEntry={setEntry} template={template} photoSrc={photoSrc} />
+        ) : (
+          html && <BookFrame html={html} title="Live book preview" />
+        )}
       </section>
 
       {/* ---------------- right: write / design */}
@@ -185,7 +190,15 @@ export default function JournalEditor() {
           ) : sel === 'book' || !entry ? (
             <BookDetails journal={journal} update={update} photoSrc={photoSrc} />
           ) : (
-            <EntryEditor key={entry.id} entry={entry} setEntry={setEntry} photoSrc={photoSrc} onCover={(p) => update((j) => ({ ...j, coverPhoto: p }))} />
+            <EntryEditor
+              key={entry.id} entry={entry} setEntry={setEntry} photoSrc={photoSrc} onCover={(p) => update((j) => ({ ...j, coverPhoto: p }))}
+              onCustom={() => {
+                // switching to Custom starts from a page with this memory's title, first photo and story, then opens the page editor
+                if (template && !entry.pages?.length) setEntry((e) => ({ ...e, pages: [starterPage(e, metrics(normalizeTemplate(template)))] }));
+                setView('pages');
+                setPt('book');
+              }}
+            />
           )}
         </div>
       </aside>
@@ -246,7 +259,7 @@ function BookDetails({ journal, update, photoSrc }: { journal: Journal; update: 
 
 // ------------------------------------------------------------------------------------------
 
-function EntryEditor({ entry, setEntry, photoSrc, onCover }: { entry: JournalEntry; setEntry: (fn: (e: JournalEntry) => JournalEntry) => void; photoSrc: Record<string, string>; onCover: (p: PhotoRef) => void }) {
+function EntryEditor({ entry, setEntry, photoSrc, onCover, onCustom }: { entry: JournalEntry; setEntry: (fn: (e: JournalEntry) => JournalEntry) => void; photoSrc: Record<string, string>; onCover: (p: PhotoRef) => void; onCustom: () => void }) {
   const set = <K extends keyof JournalEntry>(k: K, v: JournalEntry[K]) => setEntry((e) => ({ ...e, [k]: v }));
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -320,12 +333,18 @@ function EntryEditor({ entry, setEntry, photoSrc, onCover }: { entry: JournalEnt
       <span className="label">Page layout</span>
       <div className="layouts">
         {(Object.keys(LAYOUTS) as EntryLayout[]).map((l) => (
-          <button key={l} className={`layout-opt ${entry.layout === l ? 'active' : ''}`} onClick={() => set('layout', l)} title={LAYOUTS[l].hint}>
+          <button key={l} className={`layout-opt ${entry.layout === l ? 'active' : ''}`} onClick={() => { set('layout', l); if (l === 'custom') onCustom(); }} title={LAYOUTS[l].hint}>
             <LayoutIcon layout={l} />
             {LAYOUTS[l].label}
           </button>
         ))}
       </div>
+      {entry.layout === 'custom' && (
+        <p className="small muted" style={{ marginTop: 8 }}>
+          You design this memory&apos;s pages yourself: add text and photos and drag them anywhere.{' '}
+          <button className="btn ghost small" style={{ padding: 0 }} onClick={onCustom}>Open the page editor →</button>
+        </p>
+      )}
     </div>
   );
 }
