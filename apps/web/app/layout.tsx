@@ -33,7 +33,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         <header className="topbar">
           <Link href="/" className="brand" aria-label="Hikaya, home">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icons/icon-192.png" alt="" className="brand-icon" />
+            <img src="/brand/hikaya-mark.png" alt="" className="brand-icon" />
             <span className="brand-word">HIKAYA</span>
           </Link>
           <nav>
