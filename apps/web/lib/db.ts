@@ -1,6 +1,6 @@
 'use client';
 /**
- * Local-first storage in the browser (IndexedDB).
+ * Local-first storage in the browser (IndexedDB). The database keeps its original name so existing journals stay.
  * journals: Journal JSON · photos: { id, blob } · templates: custom BookTemplate JSON
  */
 import type { BookTemplate, Journal, JournalBundle, PhotoRef } from '@tj/core';
@@ -120,19 +120,59 @@ function blobToDataUrl(b: Blob): Promise<string> {
 }
 
 export async function exportBundle(j: Journal, templates: BookTemplate[]): Promise<Blob> {
+  return new Blob([JSON.stringify(await bundleOf(j, templates))], { type: 'application/json' });
+}
+
+async function bundleOf(j: Journal, templates: BookTemplate[]): Promise<JournalBundle> {
   const photos: Record<string, string> = {};
   for (const p of [j.coverPhoto, ...j.entries.flatMap((e) => e.photos)]) {
     if (!p || photos[p.ref]) continue;
     const row = await tx<{ blob: Blob } | undefined>('photos', 'readonly', (s) => s.get(p.ref));
     if (row) photos[p.ref] = await blobToDataUrl(row.blob);
   }
-  const bundle: JournalBundle = { format: 'travel-journal', version: 1, journal: j, templates: templates.filter((t) => t.id === j.templateId && !t.builtIn), photos };
-  return new Blob([JSON.stringify(bundle)], { type: 'application/json' });
+  return { format: 'travel-journal', version: 1, journal: j, templates: templates.filter((t) => t.id === j.templateId && !t.builtIn), photos };
+}
+
+// ---------------------------------------------------------------- full backup (every journal + photos in one file)
+
+export interface Backup {
+  format: 'hikaya-backup';
+  version: 1;
+  createdAt: string;
+  bundles: JournalBundle[];
+}
+
+export async function exportBackup(templates: BookTemplate[]): Promise<{ blob: Blob; count: number }> {
+  const journals = await listJournals();
+  const bundles: JournalBundle[] = [];
+  for (const j of journals) bundles.push(await bundleOf(j, templates));
+  const backup: Backup = { format: 'hikaya-backup', version: 1, createdAt: new Date().toISOString(), bundles };
+  return { blob: new Blob([JSON.stringify(backup)], { type: 'application/json' }), count: journals.length };
+}
+
+/** Import a single .journal.json or a full Hikaya backup. Returns the journals that were added. */
+export async function importFile(file: Blob): Promise<Journal[]> {
+  let data: { format?: string; bundles?: JournalBundle[] };
+  try {
+    data = JSON.parse(await file.text());
+  } catch {
+    throw new Error('This file could not be read. Choose a .journal.json file or a Hikaya backup.');
+  }
+  if (data.format === 'hikaya-backup') {
+    const out: Journal[] = [];
+    for (const b of data.bundles ?? []) out.push(await importBundleData(b));
+    return out;
+  }
+  return [await importBundleData(data as unknown as JournalBundle)];
 }
 
 export async function importBundle(file: Blob): Promise<Journal> {
-  const bundle = JSON.parse(await file.text()) as JournalBundle;
-  if (bundle.format !== 'travel-journal' || !bundle.journal) throw new Error('This is not a Travel Journal file.');
+  const [j] = await importFile(file);
+  return j;
+}
+
+async function importBundleData(bundle: JournalBundle): Promise<Journal> {
+  if (bundle.format !== 'travel-journal' || !bundle.journal) throw new Error('This is not a Hikaya journal file.');
   const remap = new Map<string, string>();
   for (const [ref, dataUrl] of Object.entries(bundle.photos)) {
     const blob = await (await fetch(dataUrl)).blob();

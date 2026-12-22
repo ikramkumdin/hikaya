@@ -4,7 +4,8 @@ import { browser } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { BUILT_IN_TEMPLATES, SAMPLE_JOURNAL, formatRange, samplePhotoSrc, uid, type Journal, type PhotoRef } from '@tj/core';
-import { deleteJournal, importBundle, listJournals, photoUrl, saveJournal } from '@/lib/db';
+import { deleteJournal, exportBackup, importFile, listJournals, photoUrl, saveJournal } from '@/lib/db';
+import { backupFileName, lastBackup, markBackedUp, needsBackup, saveFile } from '@/lib/backup';
 import { useTemplates } from '@/lib/hooks';
 import { useSettings } from '@/lib/settings';
 import { CoverThumb } from '@/components/CoverThumb';
@@ -39,6 +40,23 @@ export default function Home() {
   const [journals, setJournals] = useState<Journal[] | null>(null);
   const [covers, setCovers] = useState<Record<string, Record<string, string>>>({});
   const fileRef = useRef<HTMLInputElement>(null);
+  const [backing, setBacking] = useState(false);
+  const [lastSaved, setLastSaved] = useState<string | null>(null);
+  useEffect(() => setLastSaved(lastBackup()), []);
+
+  async function backup() {
+    setBacking(true);
+    try {
+      const { blob } = await exportBackup(templates.custom);
+      await saveFile(blob, backupFileName());
+      markBackedUp();
+      setLastSaved(lastBackup());
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') alert(`The backup could not be saved: ${(e as Error).message}`);
+    } finally {
+      setBacking(false);
+    }
+  }
 
   const reload = () => listJournals().then(setJournals);
   useEffect(() => {
@@ -71,15 +89,19 @@ export default function Home() {
   async function onImport(f: File | undefined) {
     if (!f) return;
     try {
-      const j = await importBundle(f);
-      router.push(`/journal?id=${j.id}`);
+      const added = await importFile(f);
+      if (added.length === 1) router.push(`/journal?id=${added[0].id}`);
+      else {
+        alert(`Restored ${added.length} journals.`);
+        reload();
+      }
     } catch (e) {
       alert((e as Error).message);
     }
   }
 
   async function remove(j: Journal) {
-    if (!confirm(`Delete "${j.title}"? This removes it and its photos from this browser and can't be undone.`)) return;
+    if (!confirm(`Delete "${j.title}"? This removes it and its photos from this device and can't be undone.`)) return;
     await deleteJournal(j);
     reload();
   }
@@ -92,9 +114,10 @@ export default function Home() {
       <div className="wrap fade-in">
         <section className="empty-hero">
           <div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="hero-logo" src="/brand/hikaya-logo.webp" alt="Hikaya: every journey has a story" />
             <div className="eyebrow">{greeting()}{name ? `, ${name}` : ''}</div>
-            <h1 className="display">Every journey<br />has a <em>story.</em></h1>
-            <p className="lead">Capture the little moments: write about each day, add your photos, choose a book design and keep it as a beautiful PDF.</p>
+            <p className="lead" style={{ marginTop: 10 }}>Capture the little moments: write about each day, add your photos, choose a book design and keep it as a beautiful PDF.</p>
             <div className="row" style={{ marginTop: 26 }}>
               <Link className="btn primary lg" href="/new">Create your first journal</Link>
               <button className="btn lg" onClick={demo}>Open the demo</button>
@@ -112,6 +135,8 @@ export default function Home() {
 
   return (
     <div className="wrap fade-in">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="scene-banner" src="/brand/hikaya-scene.webp" alt="" />
       <header className="lib-head">
         <div style={{ flex: 1, minWidth: 280 }}>
           <div className="eyebrow">{greeting()}{name ? `, ${name}` : ''}</div>
@@ -124,6 +149,19 @@ export default function Home() {
           {importInput}
         </div>
       </header>
+
+      {journals && journals.length > 0 && (
+        <section className={`backup-card ${needsBackup(journals) ? 'due' : ''}`}>
+          <div>
+            <b>{needsBackup(journals) ? 'Time for a backup' : 'Your journals live on this device'}</b>
+            <p className="small muted">
+              {lastSaved ? `Last backup ${ago(lastSaved)}. ` : 'No backup yet. '}
+              One file holds every journal and photo. Keep it in iCloud Drive or Files, and use Import to restore it.
+            </p>
+          </div>
+          <button className="btn accent" onClick={backup} disabled={backing}>{backing ? 'Preparing…' : 'Back up all'}</button>
+        </section>
+      )}
 
       {journals === null ? (
         <p className="muted">Loading your library…</p>

@@ -1,10 +1,12 @@
-/* ✦ Travel Journal — warm editorial design system */
+/* Hikaya: warm editorial design system, coloured from the logo (forest, sunset terracotta, salt-pool teal) */
 :root {
-  --ivory: #FAF6EF;
+  --ivory: #F8F3E9;
   --sand: #E9DFCF;
   --sage: #A3B09A;
-  --forest: #2F4A3A;
-  --terracotta: #C0653F;
+  --forest: #1D402E;
+  --terracotta: #C45E2C;
+  --teal: #2B8C7E;
+  --sun: #E8913A;
   --ink: #1E1B18;
 
   --bg: var(--ivory);
@@ -15,6 +17,7 @@
   --line-strong: #D8CDBC;
   --danger: #A5412E;
 
+  --brand: 'Cinzel', 'Trajan Pro', Georgia, serif;
   --serif: 'Fraunces', 'Noto Serif Ethiopic', 'Iowan Old Style', Georgia, serif;
   --sans: 'Inter', 'Noto Sans Ethiopic', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
@@ -33,9 +36,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 ::selection { background: #E8C9B6; }
 
 /* ---------------------------------------------------------------- top bar */
-.topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 28px; height: 60px; padding: 0 28px; background: rgba(250, 246, 239, .9); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 28px; height: calc(60px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) max(28px, env(safe-area-inset-right)) 0 max(28px, env(safe-area-inset-left)); background: rgba(250, 246, 239, .9); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
 .brand { font-family: var(--serif); font-size: 21px; font-weight: 500; letter-spacing: -.01em; text-decoration: none; display: flex; align-items: center; gap: 8px; }
 .brand-mark { color: var(--terracotta); font-size: 16px; }
+.brand-icon { width: 32px; height: 32px; border-radius: 8px; display: block; }
+.brand-word { font-family: var(--brand); font-weight: 600; font-size: 21px; letter-spacing: .08em; color: var(--forest); }
 .topbar nav { display: flex; gap: 22px; }
 .topbar nav a { text-decoration: none; color: var(--muted); font-size: 14px; }
 .topbar nav a:hover { color: var(--ink); }
@@ -66,7 +71,7 @@ main { min-height: calc(100vh - 60px); }
 .btn:hover { border-color: var(--soft); }
 .btn:active { transform: translateY(1px); }
 .btn.primary { background: var(--forest); border-color: var(--forest); color: var(--ivory); }
-.btn.primary:hover { background: #26402F; }
+.btn.primary:hover { background: #163424; }
 .btn.accent { background: var(--terracotta); border-color: var(--terracotta); color: #fff; }
 .btn.ghost { background: transparent; border-color: transparent; }
 .btn.ghost:hover { background: rgba(30, 27, 24, .04); }
@@ -219,3 +224,78 @@ input[type=range] { accent-color: var(--forest); width: 100%; }
   .display { font-size: 36px; }
   .topbar nav { display: none; }
 }
+
+/* ---------------------------------------------------------------- Hikaya: brand on the home screen */
+.hero-logo { mix-blend-mode: multiply; display: block; width: min(100%, 520px); height: auto; margin: -10px 0 6px -12px; }
+.scene-banner { mix-blend-mode: multiply; display: block; width: min(100%, 760px); height: auto; margin: -24px auto 4px; }
+.backup-card { display: flex; align-items: center; gap: 18px; padding: 16px 20px; margin: -14px 0 34px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--paper); }
+.backup-card > div { flex: 1; min-width: 0; }
+.backup-card b { font-family: var(--serif); font-weight: 500; font-size: 17px; }
+.backup-card p { margin: 4px 0 0; line-height: 1.5; }
+.backup-card.due { border-color: #E4B48F; background: #FDF3EA; }
+.backup-card.due b { color: #8E3F18; }
+.btn.accent:hover { background: #AE5124; border-color: #AE5124; }
+
+/* ---------------------------------------------------------------- phones: tab bars */
+.tabbar, .ed-bar { display: none; }
+.tabbar svg, .ed-bar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+@media (max-width: 760px) {
+  html, body { font-size: 16px; }
+  .topbar { gap: 12px; height: calc(56px + env(safe-area-inset-top)); padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  .topbar .new-btn { display: none; }
+  .brand-icon { width: 30px; height: 30px; }
+  .brand-word { font-size: 19px; }
+  main { min-height: calc(100dvh - 56px); padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .wrap { padding: 24px 16px 40px; }
+  .wizard { padding: 28px 16px 40px; }
+  .wizard .display { font-size: 32px; }
+  .wizard .big-input { font-size: 26px; }
+  .display { font-size: 32px; }
+  .lib-head { gap: 16px; margin-bottom: 22px; }
+  .lib-head .btn.lg { height: 46px; }
+  .feature { padding: 18px; gap: 18px; }
+  .feature .h2 { font-size: 26px; }
+  .masonry { columns: 2 140px; column-gap: 16px; }
+  .masonry > * { margin-bottom: 22px; }
+  .hero-logo { margin: 0 auto 8px; }
+  .scene-banner { margin: -8px auto 0; }
+  .backup-card { flex-direction: column; align-items: stretch; margin-top: 0; }
+  .backup-card .btn { height: 46px; }
+  .btn { min-height: 44px; }
+  .btn.small { min-height: 40px; }
+  .icon-btn { min-width: 40px; min-height: 40px; }
+  .input, .textarea, .select { font-size: 16px; }
+  .grid2 { grid-template-columns: 1fr; gap: 0; }
+  .profile-pop { position: fixed; right: 12px; left: 12px; width: auto; top: calc(62px + env(safe-area-inset-top)); }
+
+  .tabbar { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-around; padding: 6px max(8px, env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)); background: rgba(248, 243, 233, .96); backdrop-filter: blur(12px); border-top: 1px solid var(--line); }
+  .tabbar a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; color: var(--muted); text-decoration: none; font-size: 11.5px; font-weight: 500; }
+  .tabbar a.on { color: var(--forest); }
+  .tabbar a.main svg { width: 46px; height: 46px; padding: 11px; margin-top: -18px; border-radius: 50%; background: var(--terracotta); color: #fff; box-shadow: 0 6px 16px rgba(196, 94, 44, .35); }
+  .tabbar a:focus-visible, .ed-bar > *:focus-visible { outline: 2px solid var(--terracotta); outline-offset: -4px; border-radius: 10px; }
+
+  /* editor: one pane at a time, own toolbar at the bottom */
+  .editor { display: block; height: auto; }
+  .editor > .nav-pane, .editor > .book-pane, .editor > .side-pane { display: none; }
+  .editor.pt-memories > .nav-pane { display: block; border: 0; min-height: calc(100dvh - 56px - 72px); }
+  .editor.pt-book > .book-pane { display: flex; height: calc(100dvh - 56px - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .editor.pt-side > .side-pane { display: flex; border: 0; }
+  .editor.pt-side .side-tabs { display: none; }
+  .editor .side-body { padding: 18px 16px 30px; }
+  .nav-item { padding: 10px 8px; }
+  .nav-item .tools { display: flex; }
+  .book-bar { height: 50px; padding: 0 12px; }
+  .title-input { font-size: 26px; }
+  .layouts { grid-template-columns: repeat(3, 1fr); }
+  .photos-edit { grid-template-columns: repeat(2, 1fr); }
+
+  .ed-bar { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; display: flex; padding: 4px max(4px, env(safe-area-inset-left)) calc(4px + env(safe-area-inset-bottom)); background: var(--forest); }
+  .ed-bar > * { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 56px; border: 0; background: none; color: rgba(248, 243, 233, .72); text-decoration: none; font-size: 11px; font-weight: 500; cursor: pointer; }
+  .ed-bar > .on { color: #fff; }
+  .ed-bar > .on svg { color: #F0A46E; }
+
+  .book-screen .side, .tpl-editor .side { border-right: 0; }
+  .book-screen iframe, .tpl-editor iframe { height: 70dvh; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

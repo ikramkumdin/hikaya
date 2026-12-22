@@ -24,6 +24,8 @@ export default function JournalEditor() {
   const photoSrc = usePhotoSrc(journal);
   const [sel, setSel] = useState<Selection>(() => params.get('entry') ?? 'book');
   const [tab, setTab] = useState<'write' | 'design'>('write');
+  /** On phones one pane shows at a time: the memories list, the book, or write/design. */
+  const [pt, setPt] = useState<'memories' | 'book' | 'side'>(() => (params.get('entry') ? 'side' : 'book'));
   const [view, setView] = useState<'pages' | 'book'>('pages');
   const [draftT, setDraftT] = useState<BookTemplate | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -60,7 +62,7 @@ export default function JournalEditor() {
   if (journal === null)
     return (
       <div className="wrap">
-        <p>This journal was not found in this browser.</p>
+        <p>This journal was not found on this device.</p>
         <Link className="btn" href="/">Back to the library</Link>
       </div>
     );
@@ -87,6 +89,7 @@ export default function JournalEditor() {
     update((j) => ({ ...j, entries: [...j.entries, e] }));
     setSel(e.id);
     setTab('write');
+    setPt('side');
   }
 
   function removeEntry(e: JournalEntry) {
@@ -98,7 +101,7 @@ export default function JournalEditor() {
   const coverRef = journal.coverPhoto ?? journal.entries.find((e) => e.photos.length)?.photos[0];
 
   return (
-    <div className="editor">
+    <div className={`editor pt-${pt}`}>
       {/* ---------------- left: entries & pages */}
       <aside className="pane nav-pane">
         <div className="row">
@@ -110,7 +113,7 @@ export default function JournalEditor() {
         <div className="tiny" style={{ margin: '0 8px 14px' }}>{book ? `${book.pages.length} pages` : ''}{template ? ` · ${template.name}` : ''}</div>
 
         <ul className="nav-list">
-          <li className={`nav-item ${sel === 'book' ? 'active' : ''}`} onClick={() => setSel('book')}>
+          <li className={`nav-item ${sel === 'book' ? 'active' : ''}`} onClick={() => { setSel('book'); setTab('write'); setPt('side'); }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {coverRef && photoSrc[coverRef.id] ? <img className="nav-thumb" src={photoSrc[coverRef.id]} alt="" /> : <span className="nav-thumb">✦</span>}
             <span className="t"><b>Cover &amp; details</b><span>p. 1–2</span></span>
@@ -121,7 +124,7 @@ export default function JournalEditor() {
           {journal.entries.map((e, i) => {
             const p = book?.entryStartPage[e.id];
             return (
-              <li key={e.id} className={`nav-item ${sel === e.id ? 'active' : ''}`} onClick={() => setSel(e.id)}>
+              <li key={e.id} className={`nav-item ${sel === e.id ? 'active' : ''}`} onClick={() => { setSel(e.id); setTab('write'); setPt('side'); }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {e.photos[0] && photoSrc[e.photos[0].id] ? <img className="nav-thumb" src={photoSrc[e.photos[0].id]} alt="" /> : <span className="nav-thumb">{String(i + 1).padStart(2, '0')}</span>}
                 <span className="t">
@@ -183,8 +186,22 @@ export default function JournalEditor() {
           )}
         </div>
       </aside>
+
+      {/* ---------------- phones: bottom toolbar */}
+      <nav className="ed-bar" aria-label="Journal">
+        <Link href="/"><Ico d="M15 5l-7 7 7 7" />Library</Link>
+        <button className={pt === 'memories' ? 'on' : ''} onClick={() => setPt('memories')}><Ico d="M5 6h14M5 12h14M5 18h9" />Memories</button>
+        <button className={pt === 'book' ? 'on' : ''} onClick={() => setPt('book')}><Ico d="M4 5h6v14H4zM14 5h6v14h-6z" />Book</button>
+        <button className={pt === 'side' && tab === 'write' ? 'on' : ''} onClick={() => { setTab('write'); setPt('side'); }}><Ico d="M4 20h4L19 9l-4-4L4 16z" />Write</button>
+        <button className={pt === 'side' && tab === 'design' ? 'on' : ''} onClick={() => { setTab('design'); setPt('side'); }}><Ico d="M12 3a9 9 0 100 18c1 0 1.5-.8 1.5-1.5 0-1.2-1-1.5-1-2.5s.8-1.5 2-1.5H17a4 4 0 004-4c0-4.4-4-8.5-9-8.5zM7.5 12h.01M10 7.5h.01M15 8h.01" />Design</button>
+        <Link href={`/book?id=${journal.id}`}><Ico d="M12 4v11M7 10l5 5 5-5M5 20h14" />Export</Link>
+      </nav>
     </div>
   );
+}
+
+function Ico({ d }: { d: string }) {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
 }
 
 // ------------------------------------------------------------------------------------------
