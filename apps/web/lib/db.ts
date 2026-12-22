@@ -4,7 +4,7 @@
  * journals: Journal JSON · photos: { id, blob } · templates: custom BookTemplate JSON
  */
 import type { BookTemplate, Journal, JournalBundle, PhotoRef } from '@tj/core';
-import { uid, placeholderPhoto } from '@tj/core';
+import { uid, isBuiltInPhoto, builtInPlaceholder } from '@tj/core';
 import { demoPhotoUrl } from './demo';
 import { keepStorage } from './backup';
 
@@ -104,7 +104,7 @@ const urlCache = new Map<string, string>();
 export async function photoUrl(ref: string): Promise<string> {
   const hit = urlCache.get(ref);
   if (hit) return hit;
-  if (ref.startsWith('sample_')) return demoPhotoUrl(ref) ?? placeholderPhoto(Number(ref.slice(7)) || 0);
+  if (isBuiltInPhoto(ref)) return demoPhotoUrl(ref) ?? builtInPlaceholder(ref);
   const row = await tx<{ id: string; blob: Blob } | undefined>('photos', 'readonly', (s) => s.get(ref));
   if (!row) return '';
   const url = URL.createObjectURL(row.blob);

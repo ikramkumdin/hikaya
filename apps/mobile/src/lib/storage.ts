@@ -8,7 +8,7 @@
  */
 import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { placeholderPhoto, uid, type BookTemplate, type Journal, type JournalBundle, type PhotoRef } from '@tj/core';
+import { isBuiltInPhoto, builtInPlaceholder, uid, type BookTemplate, type Journal, type JournalBundle, type PhotoRef } from '@tj/core';
 
 const root = Paths.document;
 const journalsDir = new Directory(root, 'journals');
@@ -57,7 +57,7 @@ export function removeJournalFile(j: Journal, stillUsed: Set<string>) {
   const f = new File(journalsDir, `${j.id}.json`);
   if (f.exists) f.delete();
   for (const p of [j.coverPhoto, ...j.entries.flatMap((e) => e.photos)]) {
-    if (!p || stillUsed.has(p.ref) || p.ref.startsWith('sample_')) continue;
+    if (!p || stillUsed.has(p.ref) || isBuiltInPhoto(p.ref)) continue;
     for (const name of [`${p.ref}.jpg`, `${p.ref}_s.jpg`]) {
       const pf = new File(photosDir, name);
       if (pf.exists) pf.delete();
@@ -113,7 +113,7 @@ export async function importPhoto(uri: string, width: number, height: number): P
 
 /** URI to show a photo in <Image>. */
 export function photoUri(ref: string, size: 'small' | 'full' = 'small'): string {
-  if (ref.startsWith('sample_')) return placeholderPhoto(Number(ref.slice(7)) || 0);
+  if (isBuiltInPhoto(ref)) return builtInPlaceholder(ref);
   const f = new File(photosDir, size === 'small' ? `${ref}_s.jpg` : `${ref}.jpg`);
   return f.exists ? f.uri : new File(photosDir, `${ref}.jpg`).uri;
 }
@@ -124,8 +124,8 @@ const b64Cache = new Map<string, string>();
 export async function photoDataUrls(photos: PhotoRef[], size: 'small' | 'full'): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   for (const p of photos) {
-    if (p.ref.startsWith('sample_')) {
-      out[p.id] = placeholderPhoto(Number(p.ref.slice(7)) || 0);
+    if (isBuiltInPhoto(p.ref)) {
+      out[p.id] = builtInPlaceholder(p.ref);
       continue;
     }
     const key = `${p.ref}:${size}`;
@@ -147,7 +147,7 @@ export async function photoDataUrls(photos: PhotoRef[], size: 'small' | 'full'):
 export async function writeBundle(j: Journal, templates: BookTemplate[], fileName: string): Promise<string> {
   const photos: Record<string, string> = {};
   for (const p of [j.coverPhoto, ...j.entries.flatMap((e) => e.photos)]) {
-    if (!p || photos[p.ref] || p.ref.startsWith('sample_')) continue;
+    if (!p || photos[p.ref] || isBuiltInPhoto(p.ref)) continue;
     const f = new File(photosDir, `${p.ref}.jpg`);
     if (f.exists) photos[p.ref] = `data:image/jpeg;base64,${await f.base64()}`;
   }

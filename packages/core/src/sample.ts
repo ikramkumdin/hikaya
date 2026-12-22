@@ -31,7 +31,11 @@ export function placeholderPhoto(seed: number, w = 1500, h = 1000): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-/** Demo photo slots. Each app supplies the picture for `sample_N` (the web app ships real photos; anywhere else falls back to a drawn placeholder). */
+/**
+ * Demo photos. Refs are `demo_<name>`; each app supplies the picture (the web app ships real photos,
+ * anywhere else falls back to a drawn placeholder). Older demo copies use `sample_N`, which always
+ * stays a drawn placeholder so their pictures never change under them.
+ */
 export const SAMPLE_PHOTOS = [
   { file: 'entoto.jpg', width: 335, height: 597 },
   { file: 'bishoftu-lake.jpg', width: 678, height: 452 },
@@ -43,7 +47,23 @@ export const SAMPLE_PHOTOS = [
 
 function photo(n: number, caption?: string): PhotoRef {
   const { width, height } = SAMPLE_PHOTOS[n];
-  return { id: `sample_${n}`, ref: `sample_${n}`, width, height, caption };
+  const ref = demoRef(n);
+  return { id: ref, ref, width, height, caption };
+}
+
+export function demoRef(n: number): string {
+  return `demo_${SAMPLE_PHOTOS[n].file.replace(/\.jpg$/, '')}`;
+}
+
+/** Photos that ship with the app (demo journals) rather than living in the user's storage. */
+export function isBuiltInPhoto(ref: string): boolean {
+  return ref.startsWith('sample_') || ref.startsWith('demo_');
+}
+
+/** A drawn stand-in for a built-in photo. */
+export function builtInPlaceholder(ref: string): string {
+  if (ref.startsWith('demo_')) return placeholderPhoto(Math.max(0, SAMPLE_PHOTOS.findIndex((_, i) => demoRef(i) === ref)));
+  return placeholderPhoto(Number(ref.slice(7)) || 0);
 }
 
 export const SAMPLE_JOURNAL: Journal = {
@@ -113,6 +133,6 @@ export const SAMPLE_JOURNAL: Journal = {
 
 export function samplePhotoSrc(): Record<string, string> {
   const out: Record<string, string> = {};
-  for (let i = 0; i < SAMPLE_PHOTOS.length; i++) out[`sample_${i}`] = placeholderPhoto(i);
+  for (let i = 0; i < SAMPLE_PHOTOS.length; i++) out[demoRef(i)] = placeholderPhoto(i);
   return out;
 }

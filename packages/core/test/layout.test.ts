@@ -160,3 +160,14 @@ describe('book preview', () => {
     expect(html).not.toMatch(/\n\.back \{/);
   });
 });
+
+describe('demo photos', () => {
+  it('uses demo_ refs so older sample_N copies never pick up new pictures', async () => {
+    const { demoRef, isBuiltInPhoto, builtInPlaceholder } = await import('../src');
+    const refs = [SAMPLE_JOURNAL.coverPhoto!, ...SAMPLE_JOURNAL.entries.flatMap((e) => e.photos)].map((p) => p.ref);
+    expect(refs.every((r) => r.startsWith('demo_'))).toBe(true);
+    expect(demoRef(0)).toBe('demo_entoto');
+    expect(isBuiltInPhoto('sample_3') && isBuiltInPhoto('demo_dallol') && !isBuiltInPhoto('p_abc')).toBe(true);
+    expect(builtInPlaceholder('sample_3')).toMatch(/^data:image\/svg/);
+  });
+});

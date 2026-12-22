@@ -1,12 +1,11 @@
-import { SAMPLE_PHOTOS } from '@tj/core';
+import { SAMPLE_PHOTOS, demoRef } from '@tj/core';
 
-/** The demo journal's real photos, served from /public/demo. */
+/** The demo journal's real photos, served from /public/demo. Only `demo_` refs: old `sample_N` copies keep their drawings. */
 export function demoPhotoUrl(ref: string): string | undefined {
-  const n = Number(ref.replace('sample_', ''));
-  const p = SAMPLE_PHOTOS[n];
-  return p ? `/demo/${p.file}` : undefined;
+  const i = SAMPLE_PHOTOS.findIndex((_, n) => demoRef(n) === ref);
+  return i < 0 ? undefined : `/demo/${SAMPLE_PHOTOS[i].file}`;
 }
 
 export function demoPhotoSrc(): Record<string, string> {
-  return Object.fromEntries(SAMPLE_PHOTOS.map((p, i) => [`sample_${i}`, `/demo/${p.file}`]));
+  return Object.fromEntries(SAMPLE_PHOTOS.map((p, i) => [demoRef(i), `/demo/${p.file}`]));
 }
