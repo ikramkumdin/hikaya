@@ -12,6 +12,7 @@ import { useDebounced, useJournal, usePhotoSrc, useTemplates } from '@/lib/hooks
 import { BookFrame } from '@/components/BookFrame';
 import { LayoutIcon } from '@/components/LayoutIcon';
 import { TemplateControls, TemplatePicker } from '@/components/TemplateControls';
+import { TitleField } from '@/components/TitleField';
 
 type Selection = 'book' | string;
 
@@ -212,18 +213,18 @@ function BookDetails({ journal, update, photoSrc }: { journal: Journal; update: 
   return (
     <div className="fade-in">
       <div className="eyebrow">Cover &amp; details</div>
-      <input className="title-input" value={journal.title} placeholder="Journal title" onChange={(e) => set('title', e.target.value)} />
-      <input className="input" value={journal.subtitle ?? ''} placeholder="Subtitle" onChange={(e) => set('subtitle', e.target.value)} />
+      <TitleField label="Journal title" value={journal.title} placeholder="Journal title" onChange={(v) => set('title', v)} />
+      <input className="input" value={journal.subtitle ?? ''} placeholder="Subtitle" aria-label="Subtitle" onChange={(e) => set('subtitle', e.target.value)} />
       <span className="label">Destination</span>
-      <input className="input" value={journal.destination ?? ''} placeholder="Ethiopian Highlands" onChange={(e) => set('destination', e.target.value)} />
+      <input className="input" value={journal.destination ?? ''} placeholder="Ethiopian Highlands" aria-label="Destination" onChange={(e) => set('destination', e.target.value)} />
       <div className="grid2">
-        <div><span className="label">From</span><input className="input" type="date" value={journal.startDate ?? ''} onChange={(e) => set('startDate', e.target.value)} /></div>
-        <div><span className="label">To</span><input className="input" type="date" value={journal.endDate ?? ''} onChange={(e) => set('endDate', e.target.value)} /></div>
+        <div><span className="label">From</span><input className="input" type="date" value={journal.startDate ?? ''} aria-label="Trip starts" onChange={(e) => set('startDate', e.target.value)} /></div>
+        <div><span className="label">To</span><input className="input" type="date" value={journal.endDate ?? ''} aria-label="Trip ends" onChange={(e) => set('endDate', e.target.value)} /></div>
       </div>
       <span className="label">Author</span>
-      <input className="input" value={journal.author ?? ''} placeholder="Your name" onChange={(e) => set('author', e.target.value)} />
+      <input className="input" value={journal.author ?? ''} placeholder="Your name" aria-label="Author" onChange={(e) => set('author', e.target.value)} />
       <span className="label">Dedication</span>
-      <input className="input" value={journal.dedication ?? ''} placeholder="For everyone who said yes to the early alarm." onChange={(e) => set('dedication', e.target.value)} />
+      <input className="input" value={journal.dedication ?? ''} placeholder="For everyone who said yes to the early alarm." aria-label="Dedication" onChange={(e) => set('dedication', e.target.value)} />
 
       <span className="label">Cover photo</span>
       {journal.coverPhoto && photoSrc[journal.coverPhoto.id] ? (
@@ -275,25 +276,25 @@ function EntryEditor({ entry, setEntry, photoSrc, onCover }: { entry: JournalEnt
   return (
     <div className="fade-in">
       <div className="eyebrow">Memory</div>
-      <input className="title-input" value={entry.title} placeholder="Sunrise on Entoto" onChange={(e) => set('title', e.target.value)} autoFocus={!entry.title} />
+      <TitleField label="Memory title" value={entry.title} placeholder="Sunrise on Entoto" onChange={(v) => set('title', v)} autoFocus={!entry.title} />
       <div className="grid2">
-        <div><span className="label">Date</span><input className="input" type="date" value={entry.date ?? ''} onChange={(e) => set('date', e.target.value)} /></div>
-        <div><span className="label">Place</span><input className="input" value={entry.location ?? ''} placeholder="Entoto, Addis Ababa" onChange={(e) => set('location', e.target.value)} /></div>
+        <div><span className="label">Date</span><input className="input" type="date" value={entry.date ?? ''} aria-label="Date" onChange={(e) => set('date', e.target.value)} /></div>
+        <div><span className="label">Place</span><input className="input" value={entry.location ?? ''} placeholder="Entoto, Addis Ababa" aria-label="Place" onChange={(e) => set('location', e.target.value)} /></div>
       </div>
       {more ? (
         <div className="grid2">
-          <div><span className="label">Elevation</span><input className="input" value={entry.elevation ?? ''} placeholder="3,200 m" onChange={(e) => set('elevation', e.target.value)} /></div>
-          <div><span className="label">Coordinates</span><input className="input" value={entry.coordinates ?? ''} placeholder="9.10° N, 38.76° E" onChange={(e) => set('coordinates', e.target.value)} /></div>
+          <div><span className="label">Elevation</span><input className="input" value={entry.elevation ?? ''} placeholder="3,200 m" aria-label="Elevation" onChange={(e) => set('elevation', e.target.value)} /></div>
+          <div><span className="label">Coordinates</span><input className="input" value={entry.coordinates ?? ''} placeholder="9.10° N, 38.76° E" aria-label="Coordinates" onChange={(e) => set('coordinates', e.target.value)} /></div>
         </div>
       ) : (
         <button className="btn ghost small" style={{ marginTop: 6, paddingLeft: 0 }} onClick={() => setMore(true)}>＋ Elevation &amp; coordinates</button>
       )}
 
       <span className="label">Story · {words} words</span>
-      <textarea className="textarea" rows={11} value={entry.text} placeholder={'What happened? What did you see, hear, taste? How did it feel?\n\nLeave an empty line between paragraphs.'} onChange={(e) => set('text', e.target.value)} />
+      <textarea className="textarea" rows={11} value={entry.text} aria-label="Story" placeholder={'What happened? What did you see, hear, taste? How did it feel?\n\nLeave an empty line between paragraphs.'} onChange={(e) => set('text', e.target.value)} />
 
       <span className="label">A line to remember</span>
-      <input className="input" value={entry.highlight ?? ''} placeholder="For a few minutes nobody said anything." onChange={(e) => set('highlight', e.target.value)} />
+      <input className="input" value={entry.highlight ?? ''} placeholder="For a few minutes nobody said anything." aria-label="A line to remember" onChange={(e) => set('highlight', e.target.value)} />
 
       <span className="label">Photos · the first one opens the page</span>
       <div className="photos-edit" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); addFiles(e.dataTransfer.files); }}>
@@ -301,7 +302,7 @@ function EntryEditor({ entry, setEntry, photoSrc, onCover }: { entry: JournalEnt
           <div key={p.id} className="photo-tile">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {src(p) ? <img src={src(p)} alt={p.caption ?? ''} /> : <div style={{ aspectRatio: '4/3', background: 'var(--sand)' }} />}
-            <input value={p.caption ?? ''} placeholder="Caption" onChange={(e) => setEntry((en) => ({ ...en, photos: en.photos.map((x) => (x.id === p.id ? { ...x, caption: e.target.value } : x)) }))} />
+            <input value={p.caption ?? ''} placeholder="Caption" aria-label="Photo caption" onChange={(e) => setEntry((en) => ({ ...en, photos: en.photos.map((x) => (x.id === p.id ? { ...x, caption: e.target.value } : x)) }))} />
             <div className="tools">
               <button className="icon-btn" title="Move left" onClick={() => setEntry((en) => ({ ...en, photos: moveItem(en.photos, i, i - 1) }))}>←</button>
               <button className="icon-btn" title="Use as book cover" onClick={() => onCover(p)}>★</button>

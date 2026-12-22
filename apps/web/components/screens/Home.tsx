@@ -135,8 +135,6 @@ export default function Home() {
 
   return (
     <div className="wrap fade-in">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="scene-banner" src="/brand/hikaya-scene.webp" alt="" />
       <header className="lib-head">
         <div style={{ flex: 1, minWidth: 280 }}>
           <div className="eyebrow">{greeting()}{name ? `, ${name}` : ''}</div>

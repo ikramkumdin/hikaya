@@ -5,6 +5,7 @@
  */
 import type { BookTemplate, Journal, JournalBundle, PhotoRef } from '@tj/core';
 import { uid, placeholderPhoto } from '@tj/core';
+import { keepStorage } from './backup';
 
 const DB_NAME = 'travel-journal';
 const VERSION = 1;
@@ -48,7 +49,15 @@ export async function listJournals(): Promise<Journal[]> {
   return all.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 export const getJournal = (id: string) => tx<Journal | undefined>('journals', 'readonly', (s) => s.get(id));
-export const saveJournal = (j: Journal) => tx('journals', 'readwrite', (s) => s.put(j));
+let askedToKeep = false;
+export async function saveJournal(j: Journal) {
+  await tx('journals', 'readwrite', (s) => s.put(j));
+  // after the first real save, ask the browser to keep this app's data (browsers grant it more readily once data exists)
+  if (!askedToKeep) {
+    askedToKeep = true;
+    keepStorage();
+  }
+}
 
 export async function deleteJournal(j: Journal) {
   await tx('journals', 'readwrite', (s) => s.delete(j.id));

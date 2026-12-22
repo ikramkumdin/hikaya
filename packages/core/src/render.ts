@@ -211,9 +211,12 @@ function coverPage(ctx: Ctx) {
 
   switch (style) {
     case 'masthead': {
+      // one line when it fits at a magazine size; otherwise wrap onto two or three balanced lines
       const len = Math.max(4, (j.title || 'My Travel Journal').length);
-      const fit = (m.pageW - m.margin * 2) / (len * 0.47 * PT_TO_MM);
-      const size = round1(Math.min(m.headingPt * 3.4, Math.max(m.headingPt * 1.6, fit)));
+      const perLine = (lines: number) => (m.pageW - m.margin * 2) / (Math.ceil(len / lines) * 0.5 * PT_TO_MM);
+      const min = m.headingPt * 1.6;
+      const lines = perLine(1) >= min ? 1 : perLine(2) >= min ? 2 : 3;
+      const size = round1(Math.min(m.headingPt * 3.4, Math.max(m.headingPt * 1.25, perLine(lines))));
       const issue = [j.destination || 'Travel journal', issueMonth(j)].filter(Boolean).map(esc);
       return `<section class="page cover cover-mast">${img(ctx, photo!, 'bleed')}<div class="mast-shade"></div>
         <div class="mast-top"><h1 class="mast-title" style="font-size:${size}pt">${title}</h1>
@@ -519,7 +522,7 @@ figcaption { font-size: ${m.smallPt}pt; line-height: 1.4; color: ${c.muted}; pad
 .cover-mast { color: #fff; }
 .mast-shade { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,.42) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,0) 62%, rgba(0,0,0,.5) 100%); }
 .mast-top { position: absolute; top: ${mm(m.margin * 0.9)}; left: ${mm(m.margin)}; right: ${mm(m.margin)}; text-align: center; }
-.mast-title { font-size: 40pt; line-height: .92; letter-spacing: -.01em; font-weight: ${t.weights.heading}; color: #fff; white-space: nowrap; overflow: hidden; }
+.mast-title { font-size: 40pt; line-height: .98; padding-bottom: .06em; letter-spacing: -.01em; font-weight: ${t.weights.heading}; color: #fff; overflow-wrap: break-word; text-wrap: balance; }
 .mast-issue { display: flex; justify-content: space-between; gap: 4mm; margin-top: 3mm; padding: 1.6mm 0; border-top: .25mm solid rgba(255,255,255,.75); border-bottom: .25mm solid rgba(255,255,255,.75); font-size: ${round1(m.smallPt * 0.85)}pt; letter-spacing: .3em; text-transform: uppercase; font-family: ${body}; font-weight: 400; }
 .mast-bottom { position: absolute; left: ${mm(m.margin)}; right: ${mm(m.margin)}; bottom: ${mm(m.margin * 1.1)}; max-width: 70%; }
 .mast-sub { font-family: ${head}; font-style: italic; font-size: ${round1(m.headingPt * 1.05)}pt; line-height: 1.1; font-weight: 400; }
