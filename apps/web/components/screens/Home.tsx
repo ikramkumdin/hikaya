@@ -156,7 +156,7 @@ export default function Home() {
             <b>{needsBackup(journals) ? 'Time for a backup' : 'Your journals live on this device'}</b>
             <p className="small muted">
               {lastSaved ? `Last backup ${ago(lastSaved)}. ` : 'No backup yet. '}
-              One file holds every journal and photo. Keep it in iCloud Drive or Files, and use Import to restore it.
+              One file holds every journal and photo. Save it to Google Drive (on iPhone: Share → Drive), and use Import to restore it.
             </p>
           </div>
           <button className="btn accent" onClick={backup} disabled={backing}>{backing ? 'Preparing…' : 'Back up all'}</button>
