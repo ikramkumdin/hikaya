@@ -3,8 +3,9 @@ import { use, useEffect, useRef, useState } from 'react';
 import { browser } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { BUILT_IN_TEMPLATES, SAMPLE_JOURNAL, formatRange, uid, type Journal, type PhotoRef } from '@tj/core';
-import { deleteJournal, exportBackup, importFile, listJournals, photoUrl, saveJournal } from '@/lib/db';
+import { BUILT_IN_TEMPLATES, SAMPLE_JOURNAL, formatRange, isDemoJournal, uid, type Journal, type PhotoRef } from '@tj/core';
+import { deleteJournal, exportBackup, importFile, listJournals, photoUrl, saveJournal, type ImportChoice, type ImportClash } from '@/lib/db';
+import { ImportDialog } from '@/components/ImportDialog';
 import { backupFileName, lastBackup, markBackedUp, needsBackup, saveFile } from '@/lib/backup';
 import { useTemplates } from '@/lib/hooks';
 import { useSettings } from '@/lib/settings';
@@ -59,6 +60,7 @@ export default function Home() {
     }
   }
 
+  const [ask, setAsk] = useState<{ clashes: ImportClash[]; resolve: (c: ImportChoice) => void } | null>(null);
   const reload = () => listJournals().then(setJournals);
   useEffect(() => {
     reload();
@@ -78,6 +80,7 @@ export default function Home() {
     const j: Journal = {
       ...structuredClone(SAMPLE_JOURNAL),
       id: uid('j_'),
+      demo: true,
       author: name || SAMPLE_JOURNAL.author,
       createdAt: now,
       updatedAt: now,
@@ -90,20 +93,16 @@ export default function Home() {
   async function onImport(f: File | undefined) {
     if (!f) return;
     try {
-      const added = await importFile(f, (titles) => {
-        const names = titles.length === 1 ? `"${titles[0]}" is` : `${titles.length} of these journals (${titles.slice(0, 3).map((t) => `"${t}"`).join(', ')}${titles.length > 3 ? '…' : ''}) are`;
-        return confirm(
-          `${names} already in your library.\n\nOK: replace ${titles.length === 1 ? 'it' : 'them'} with the version in this file.\nCancel: keep both (the imported one is labelled "(copy)").`,
-        )
-          ? 'replace'
-          : 'copy';
-      });
+      const added = await importFile(f, (clashes) => new Promise<ImportChoice>((resolve) => setAsk({ clashes, resolve })));
+      setAsk(null);
+      if (!added.length) return;
       if (added.length === 1) router.push(`/journal?id=${added[0].id}`);
       else {
         alert(`Restored ${added.length} journals.`);
         reload();
       }
     } catch (e) {
+      setAsk(null);
       alert((e as Error).message);
     }
   }
@@ -115,7 +114,12 @@ export default function Home() {
   }
 
   const recent = journals?.[0];
-  const importInput = <input ref={fileRef} type="file" accept=".json,.journal,application/json" hidden onChange={(e) => onImport(e.target.files?.[0])} />;
+  const importInput = (
+    <>
+      <input ref={fileRef} type="file" accept=".json,.journal,application/json" hidden onChange={(e) => { onImport(e.target.files?.[0]); e.target.value = ''; }} />
+      {ask && <ImportDialog clashes={ask.clashes} onChoose={ask.resolve} />}
+    </>
+  );
 
   if (journals && journals.length === 0) {
     return (
@@ -177,7 +181,7 @@ export default function Home() {
             <Link href={`/journal?id=${recent.id}`} className="feature">
               <CoverThumb journal={recent} template={templates.find(recent.templateId)} photoSrc={covers[recent.id] ?? {}} />
               <div>
-                <div className="eyebrow">Continue where you left off · {ago(recent.updatedAt)}</div>
+                <div className="eyebrow">Continue where you left off · {ago(recent.updatedAt)}{isDemoJournal(recent) && <span className="demo-badge">Demo</span>}</div>
                 <h2 className="h2" style={{ margin: '10px 0 8px' }}>{recent.title || 'Untitled journal'}</h2>
                 <div className="tiny">{[recent.destination, formatRange(recent.startDate, recent.endDate)].filter(Boolean).join('  ·  ')}</div>
                 <p className="muted" style={{ margin: '16px 0 22px', lineHeight: 1.6 }}>
@@ -207,7 +211,7 @@ export default function Home() {
                 <div className="jcard">
                   <div className="meta">
                     <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
-                      <Link href={`/journal?id=${j.id}`} className="h3" style={{ textDecoration: 'none', flex: 1 }}>{j.title || 'Untitled journal'}</Link>
+                      <Link href={`/journal?id=${j.id}`} className="h3" style={{ textDecoration: 'none', flex: 1 }}>{j.title || 'Untitled journal'}{isDemoJournal(j) && <span className="demo-badge">Demo</span>}</Link>
                       <button className="icon-btn" title="Delete journal" onClick={() => remove(j)}>✕</button>
                     </div>
                     <span className="tiny">{[j.destination, formatRange(j.startDate, j.endDate)].filter(Boolean).join(' · ') || `${j.entries.length} entries`}</span>

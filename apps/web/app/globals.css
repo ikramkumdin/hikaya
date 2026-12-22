@@ -361,3 +361,17 @@ input[type=range] { accent-color: var(--forest); width: 100%; }
   .pd-h { width: 22px; height: 22px; margin: -11px; }
   .pd-tip { display: none; }
 }
+
+/* ---------------- dialogs & badges */
+.modal-back { position: fixed; inset: 0; z-index: 1000; background: rgba(30, 27, 24, .42); display: grid; place-items: center; padding: 16px; animation: fade .15s ease; }
+.modal { width: min(520px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: var(--paper); border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, .25); }
+.modal-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.clash-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.clash-list li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+.clash-dates { font-size: 12.5px; color: var(--muted); }
+.clash-warn { font-size: 12px; font-weight: 600; color: #B3261E; }
+.btn.danger-outline { color: #B3261E; border-color: rgba(179, 38, 30, .45); }
+.btn.danger-outline:hover { background: rgba(179, 38, 30, .06); }
+.demo-badge { display: inline-block; vertical-align: middle; margin-left: 8px; padding: 2px 7px; border-radius: 999px; background: var(--sand); color: var(--forest); font-family: var(--sans); font-size: 10px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
+@keyframes fade { from { opacity: 0; } }
+@media (max-width: 520px) { .modal-actions .spacer { display: none; } .modal-actions .btn { flex: 1; } .modal-actions .btn.ghost { order: 3; flex-basis: 100%; } }

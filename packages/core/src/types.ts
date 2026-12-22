@@ -77,6 +77,8 @@ export interface Journal {
   dedication?: string;
   templateId: string;
   entries: JournalEntry[];
+  /** the sample journal from "Open the demo" */
+  demo?: boolean;
   createdAt: string;
   updatedAt: string;
 }

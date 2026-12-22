@@ -162,12 +162,20 @@ export async function exportBackup(templates: BookTemplate[]): Promise<{ blob: B
 
 /**
  * What to do with journals that are already in the library: 'replace' them with the file's version,
- * or keep both (the imported one is labelled "(copy)"). Asked once per file, before anything is written.
+ * keep both (the imported one is labelled "(copy)"), or 'cancel' and import nothing.
+ * Asked once per file, before anything is written.
  */
-export type ImportChoice = 'replace' | 'copy';
+export type ImportChoice = 'replace' | 'copy' | 'cancel';
+export interface ImportClash {
+  title: string;
+  /** when the journal on this device was last edited */
+  mine: string;
+  /** when the journal in the file was last edited */
+  theirs: string;
+}
 
 /** Import a single .journal.json or a full Hikaya backup. Returns the journals that were added or replaced. */
-export async function importFile(file: Blob, onConflict: (titles: string[]) => ImportChoice | Promise<ImportChoice> = () => 'copy'): Promise<Journal[]> {
+export async function importFile(file: Blob, onConflict: (clashes: ImportClash[]) => ImportChoice | Promise<ImportChoice> = () => 'copy'): Promise<Journal[]> {
   let data: { format?: string; bundles?: JournalBundle[] };
   try {
     data = JSON.parse(await file.text());
@@ -180,7 +188,13 @@ export async function importFile(file: Blob, onConflict: (titles: string[]) => I
   }
   const existing = new Map((await listJournals()).map((j) => [j.id, j]));
   const clashes = bundles.filter((b) => existing.has(b.journal.id));
-  const choice = clashes.length ? await onConflict(clashes.map((b) => existing.get(b.journal.id)!.title || 'Untitled journal')) : 'copy';
+  const choice = clashes.length
+    ? await onConflict(clashes.map((b) => {
+      const mine = existing.get(b.journal.id)!;
+      return { title: mine.title || 'Untitled journal', mine: mine.updatedAt, theirs: b.journal.updatedAt };
+    }))
+    : 'copy';
+  if (choice === 'cancel') return [];
   const out: Journal[] = [];
   for (const b of bundles) out.push(await importBundleData(b, existing.get(b.journal.id), choice));
   return out;
@@ -191,7 +205,7 @@ export async function importBundle(file: Blob): Promise<Journal> {
   return j;
 }
 
-async function importBundleData(bundle: JournalBundle, old: Journal | undefined, choice: ImportChoice): Promise<Journal> {
+async function importBundleData(bundle: JournalBundle, old: Journal | undefined, choice: Exclude<ImportChoice, 'cancel'>): Promise<Journal> {
   const remap = new Map<string, string>();
   for (const [ref, dataUrl] of Object.entries(bundle.photos ?? {})) {
     const blob = await (await fetch(dataUrl)).blob();

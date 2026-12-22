@@ -136,3 +136,8 @@ export function samplePhotoSrc(): Record<string, string> {
   for (let i = 0; i < SAMPLE_PHOTOS.length; i++) out[demoRef(i)] = placeholderPhoto(i);
   return out;
 }
+
+/** The demo journal (or a copy of an older one, recognised by its built-in photos). */
+export function isDemoJournal(j: Journal): boolean {
+  return !!j.demo || [j.coverPhoto, ...j.entries.flatMap((e) => e.photos)].some((p) => !!p && isBuiltInPhoto(p.ref));
+}

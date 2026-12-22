@@ -575,6 +575,8 @@ figcaption { font-size: ${m.smallPt}pt; line-height: 1.4; color: ${c.muted}; pad
 .mast-shade { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,.58) 0%, rgba(0,0,0,.3) 22%, rgba(0,0,0,0) 40%, rgba(0,0,0,0) 56%, rgba(0,0,0,.62) 100%); }
 /* white words over any photo, even a pale one: a soft dark halo keeps them readable */
 .mast-top, .mast-bottom, .cover-words, .fb-words { text-shadow: 0 0 2.2mm rgba(0,0,0,.5), 0 .2mm .7mm rgba(0,0,0,.45); }
+/* the small lines (place, issue, dates, author) are thin, so they get a tighter, darker halo and full strength */
+.mast-issue, .cover-mast .cover-dates, .cover-mast .cover-author, .cover-full .cover-dates, .cover-full .cover-author, .fb-words .meta { font-weight: 600; opacity: 1; text-shadow: 0 0 .5mm rgba(0,0,0,.75), 0 0 1.6mm rgba(0,0,0,.55); }
 .mast-top { position: absolute; top: ${mm(m.margin * 0.9)}; left: ${mm(m.margin)}; right: ${mm(m.margin)}; text-align: center; }
 .mast-title { font-size: 40pt; line-height: .98; padding-bottom: .06em; letter-spacing: -.01em; font-weight: ${t.weights.heading}; color: #fff; overflow-wrap: break-word; text-wrap: balance; }
 .mast-issue { display: flex; justify-content: space-between; gap: 4mm; margin-top: 3mm; padding: 1.6mm 0; border-top: .25mm solid rgba(255,255,255,.75); border-bottom: .25mm solid rgba(255,255,255,.75); font-size: ${round1(m.smallPt * 0.85)}pt; letter-spacing: .3em; text-transform: uppercase; font-family: ${body}; font-weight: 400; }
