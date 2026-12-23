@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   description: 'Write about your trips, add photos, choose a book design and keep it as a print-ready PDF.',
   applicationName: 'Hikaya',
   appleWebApp: { title: 'Hikaya', statusBarStyle: 'default' },
-  icons: { icon: '/icons/favicon-32.png', apple: '/icons/apple-touch-icon.png' },
+  icons: { icon: '/icons/favicon-32.png?v=2', apple: '/icons/apple-touch-icon.png?v=2' },
   openGraph: { title: 'Hikaya', description: 'Every journey has a story.', images: ['/brand/hikaya-logo.webp'] },
 };
 
