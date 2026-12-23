@@ -232,3 +232,30 @@ describe('custom page placeholders', () => {
     expect(renderBookHtml(j, BUILT_IN_TEMPLATES[0], { photoSrc: {} })).not.toContain('class="free-item free-photo"');
   });
 });
+
+describe('full-page photos (gallery)', () => {
+  const t = BUILT_IN_TEMPLATES[0];
+  const P = (w: number, h: number, n: number) => ({ id: `g${n}`, ref: `g${n}`, width: w, height: h, caption: `c${n}` });
+  it('opens on a portrait, gives portraits a page each and stacks landscapes in pairs', () => {
+    const j = structuredClone(SAMPLE_JOURNAL);
+    const photos = [P(4, 3, 1), P(3, 4, 2), P(4, 3, 3), P(3, 4, 4), P(4, 3, 5)];
+    const label = (p: any) => p.gallery.photos.map((x: any) => x.id).join('+') + (p.gallery.panel ? ' panel' : '') + (p.gallery.story ? ' story' : '');
+    // a short story goes under the first landscape photo
+    j.entries = [{ ...j.entries[0], layout: 'gallery', text: 'A short day out.', highlight: '', photos }];
+    let pages = paginate(j, t).pages.filter((p) => p.kind === 'entry') as any[];
+    expect(pages[0].fullBleed.photo.id).toBe('g2');
+    expect(pages.filter((p) => p.gallery).map(label)).toEqual(['g1 story', 'g3+g5', 'g4']);
+    // a long story gets its own pages, then the photos: pairs, portraits, and a lone landscape over a panel
+    j.entries = [{ ...j.entries[0], layout: 'gallery', text: 'word '.repeat(900), photos }];
+    pages = paginate(j, t).pages.filter((p) => p.kind === 'entry') as any[];
+    expect(pages.filter((p) => p.gallery).map(label)).toEqual(['g1+g3', 'g4', 'g5 panel']);
+  });
+  it('renders magazine pages with captions over the photo', async () => {
+    const { renderBookHtml } = await import('../src');
+    const j = structuredClone(SAMPLE_JOURNAL);
+    j.entries = [{ ...j.entries[0], layout: 'gallery', photos: [P(3, 4, 1), P(3, 4, 2)] }];
+    const html = renderBookHtml(j, t, { photoSrc: { g1: 'a.jpg', g2: 'b.jpg' } });
+    expect(html).toContain('class="page gallery gl-one"');
+    expect(html).toContain('<div class="gl-cap">c2</div>');
+  });
+});

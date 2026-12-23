@@ -75,7 +75,16 @@ export type Page =
   | { kind: 'cover' }
   | { kind: 'title' }
   | { kind: 'contents'; items: { entryId: string; title: string; date?: string; page: number }[]; first: boolean }
-  | { kind: 'entry'; entryId: string; blocks: Block[]; fullBleed?: { photo: PhotoRef; entry: JournalEntry }; free?: { page: FreePage; entry: JournalEntry } }
+  | {
+      kind: 'entry';
+      entryId: string;
+      blocks: Block[];
+      /** a photo filling the page, with the memory's title on it (`half`: a landscape photo over the top of the page, title below) */
+      fullBleed?: { photo: PhotoRef; entry: JournalEntry; half?: boolean };
+      free?: { page: FreePage; entry: JournalEntry };
+      /** a magazine page: one photo edge to edge, two landscapes stacked, or one landscape over a quote panel */
+      gallery?: { photos: PhotoRef[]; entry: JournalEntry; panel?: string; story?: { paragraphs: string[]; quote?: string } };
+    }
   | { kind: 'blank' }
   | { kind: 'back' };
 
@@ -251,6 +260,34 @@ export function paginate(journal: Journal, template: BookTemplate): Book {
   return { pages, metrics: m, entryStartPage };
 }
 
+const isLandscape = (p: PhotoRef) => p.width / (p.height || 1) > 1.08;
+
+/**
+ * Magazine pages for the photos after the opening one. A portrait photo gets a whole page; landscape
+ * photos are stacked two to a page (much less cropping than stretching one over a tall page). A
+ * landscape left on its own shares its page with a quote panel holding its caption.
+ */
+export function galleryPages(e: JournalEntry, photos: PhotoRef[]): Page[] {
+  const rest = [...photos];
+  const out: Page[] = [];
+  while (rest.length) {
+    const p = rest.shift()!;
+    if (!isLandscape(p)) {
+      out.push({ kind: 'entry', entryId: e.id, blocks: [], gallery: { photos: [p], entry: e } });
+      continue;
+    }
+    // pair it with the next landscape, looking a few photos ahead so pairs are not missed
+    const j = rest.slice(0, 3).findIndex(isLandscape);
+    if (j >= 0) {
+      const [q] = rest.splice(j, 1);
+      out.push({ kind: 'entry', entryId: e.id, blocks: [], gallery: { photos: [p, q], entry: e } });
+    } else {
+      out.push({ kind: 'entry', entryId: e.id, blocks: [], gallery: { photos: [p], entry: e, panel: p.caption?.trim() || e.title } });
+    }
+  }
+  return out;
+}
+
 function paginateEntry(e: JournalEntry, t: BookTemplate, m: Metrics): Page[] {
   if (e.layout === 'custom') return customPages(e, m).map((page) => ({ kind: 'entry', entryId: e.id, blocks: [], free: { page, entry: e } }));
   const pages: Page[] = [];
@@ -270,12 +307,28 @@ function paginateEntry(e: JournalEntry, t: BookTemplate, m: Metrics): Page[] {
     page.blocks.push(b);
   };
 
-  const layout = photos.length ? e.layout : e.layout === 'full-bleed' || e.layout === 'side-by-side' ? 'hero' : e.layout;
+  const layout = photos.length ? e.layout : e.layout === 'full-bleed' || e.layout === 'side-by-side' || e.layout === 'gallery' ? 'hero' : e.layout;
 
   // 1. opening page
   if (layout === 'full-bleed') {
     const photo = photos.shift()!;
     pages.push({ kind: 'entry', entryId: e.id, blocks: [], fullBleed: { photo, entry: e } });
+  } else if (layout === 'gallery') {
+    // open on the first portrait photo if there is one, so the title page is never a badly cropped landscape
+    const i = Math.max(0, photos.findIndex((p) => !isLandscape(p)));
+    const [photo] = photos.splice(i, 1);
+    pages.push({ kind: 'entry', entryId: e.id, blocks: [], fullBleed: { photo, entry: e, half: isLandscape(photo) } });
+    // a short story shares its page with a landscape photo across the top, the way a magazine would set it
+    const land = photos.findIndex(isLandscape);
+    const quote = e.highlight?.trim();
+    const area = m.pageH * 0.5 - m.margin * 1.2 - m.footerMm - (quote ? quoteHeight(m, quote) : 0);
+    const flow = flowText(m, paragraphs, m.contentW, area);
+    if (land >= 0 && paragraphs.length && !flow.rest.length) {
+      const [photo] = photos.splice(land, 1);
+      pages.push({ kind: 'entry', entryId: e.id, blocks: [], gallery: { photos: [photo], entry: e, story: { paragraphs, quote } } });
+      pages.push(...galleryPages(e, photos));
+      return pages;
+    }
   } else {
     newPage();
     push({ type: 'header', entry: e, heightMm: headerHeight(m, t, e) });
@@ -326,6 +379,10 @@ function paginateEntry(e: JournalEntry, t: BookTemplate, m: Metrics): Page[] {
   }
 
   // 4. remaining photos
+  if (layout === 'gallery') {
+    pages.push(...galleryPages(e, photos));
+    return pages;
+  }
   const arrange = (take: PhotoRef[]): PhotoArrangement =>
     take.length === 1 ? 'single' : take.length === 2 ? (bothPortrait(take) ? 'row' : 'stack') : take.length === 3 ? 'trio' : 'grid';
   if (layout === 'grid') {

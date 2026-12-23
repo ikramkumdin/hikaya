@@ -14,6 +14,7 @@ export type EntryLayout =
   | 'side-by-side' // photo left, text right
   | 'grid' // title + text, then a grid of 2–4 photos
   | 'text-first' // text first, photos after
+  | 'gallery' // magazine style: every photo edge to edge, landscapes two to a page
   | 'custom'; // pages the user designs by hand: photos and text boxes placed anywhere
 
 /** A box on a custom page. Position and size are fractions (0–1) of the page, so they survive page-size changes. */

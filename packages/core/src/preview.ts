@@ -9,7 +9,7 @@ export const GHOST_REF = 'ghost_';
 /** paragraphs that start with this mark are drawn as faint placeholder text */
 export const GHOST_MARK = '\u2063';
 
-const GHOST_PHOTOS: Record<EntryLayout, number> = { hero: 1, 'full-bleed': 1, 'side-by-side': 1, grid: 4, 'text-first': 1, custom: 0 };
+const GHOST_PHOTOS: Record<EntryLayout, number> = { hero: 1, 'full-bleed': 1, 'side-by-side': 1, grid: 4, 'text-first': 1, gallery: 3, custom: 0 };
 
 const GHOST_TEXT = [
   'Your story for this day goes here. Write what happened, where you went and who you were with.',

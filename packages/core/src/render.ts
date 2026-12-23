@@ -180,7 +180,8 @@ function renderPage(ctx: Ctx, page: Page, n: number): string {
     case 'contents':
       return pageShell(ctx, 'contents', n, contentsBody(ctx, page));
     case 'entry':
-      if (page.fullBleed) return fullBleedPage(ctx, page.fullBleed.photo, page.fullBleed.entry);
+      if (page.fullBleed) return page.fullBleed.half ? halfBleedPage(ctx, page.fullBleed.photo, page.fullBleed.entry) : fullBleedPage(ctx, page.fullBleed.photo, page.fullBleed.entry);
+      if (page.gallery) return galleryPage(ctx, page.gallery.photos, page.gallery.entry, page.gallery.panel, page.gallery.story, n);
       if (page.free) return freePage(ctx, page.free.page, page.free.entry, n);
       return pageShell(ctx, 'entry', n, page.blocks.map((b, i) => renderBlock(ctx, b, page.blocks[i - 1])).join(''));
     case 'blank':
@@ -317,6 +318,30 @@ function stamp(e: JournalEntry) {
 function fullBleedPage(ctx: Ctx, photo: PhotoRef, e: JournalEntry) {
   return `<section class="page fullbleed">${img(ctx, photo, 'bleed')}<div class="fb-shade"></div>${ctx.t.personality === 'expedition' ? '<div class="topo-layer bleed-topo"></div>' : ''}
   <div class="fb-words">${kicker(ctx, e)}${meta(e)}<h2 class="fb-title">${esc(e.title || 'Untitled')}</h2></div></section>`;
+}
+
+/** A landscape opening photo: across the top of the page, title underneath (no heavy crop). */
+function halfBleedPage(ctx: Ctx, photo: PhotoRef, e: JournalEntry) {
+  return `<section class="page halfbleed"><div class="hb-photo">${img(ctx, photo, 'bleed')}</div>
+  <div class="hb-words">${kicker(ctx, e)}${meta(e)}<h2 class="hb-title">${esc(e.title || 'Untitled')}</h2></div></section>`;
+}
+
+/** Magazine photo pages: one photo edge to edge, two landscapes stacked, or a landscape over a quote panel. */
+function galleryPage(ctx: Ctx, photos: PhotoRef[], e: JournalEntry, panel?: string, story?: { paragraphs: string[]; quote?: string }, n?: number) {
+  const cap = (p: PhotoRef) => (p.caption?.trim() ? `<div class="gl-cap">${esc(p.caption.trim())}</div>` : '');
+  const cell = (p: PhotoRef, cls: string, withCap = true) =>
+    `<div class="gl-cell ${cls}">${img(ctx, p, 'bleed')}${withCap && p.caption?.trim() ? '<div class="gl-shade"></div>' + cap(p) : ''}</div>`;
+  if (story) {
+    const folio = ctx.t.showPageNumbers ? `<div class="folio">${ctx.t.personality === 'editorial' ? `<span>${esc(ctx.journal.title)}</span>` : ''}${n ?? ''}</div>` : '';
+    return `<section class="page gallery gl-story">${cell(photos[0], 'gl-half')}
+    <div class="gl-text"><div class="story">${paras(story.paragraphs, ctx.t.personality === 'editorial')}</div>${story.quote ? `<blockquote class="quote"><span>${esc(story.quote)}</span></blockquote>` : ''}</div>${folio}</section>`;
+  }
+  if (panel !== undefined) {
+    return `<section class="page gallery gl-panel">${cell(photos[0], 'gl-top', false)}
+    <div class="gl-quote"><div class="gl-q">${esc(panel)}</div><div class="gl-from">${esc(e.title || '')}${e.location ? ` · ${esc(e.location)}` : ''}</div></div></section>`;
+  }
+  if (photos.length === 2) return `<section class="page gallery gl-pair">${cell(photos[0], 'gl-a')}${cell(photos[1], 'gl-b')}</section>`;
+  return `<section class="page gallery gl-one">${cell(photos[0], 'gl-full')}</section>`;
 }
 
 /** A hand-designed page: every box sits exactly where the user put it. */
@@ -479,6 +504,24 @@ p.ghost { color: ${c.muted}; opacity: .75; font-style: italic; }
 .free-item { position: absolute; box-sizing: border-box; margin: 0; }
 .free-photo img, .free-photo .missing { width: 100%; height: 100%; display: block; }
 img.bleed, .bleed.missing { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* ---- magazine pages (Full-page photos layout) */
+.page.gallery, .page.halfbleed { padding: 0; }
+.gl-cell { position: absolute; left: 0; right: 0; overflow: hidden; }
+.gl-full { top: 0; bottom: 0; }
+.gl-a { top: 0; height: calc(50% - .6mm); }
+.gl-b { bottom: 0; height: calc(50% - .6mm); }
+.gl-top { top: 0; height: 56%; }
+.gl-half { top: 0; height: 50%; }
+.gl-text { position: absolute; left: ${mm(m.margin)}; right: ${mm(m.margin)}; top: calc(50% + ${mm(m.margin * 0.6)}); bottom: ${mm(m.footerMm + m.margin * 0.6)}; display: flex; flex-direction: column; justify-content: center; gap: 4mm; }
+.gl-text .quote { margin: 0; }
+.gl-shade { position: absolute; left: 0; right: 0; bottom: 0; height: 36%; background: linear-gradient(to top, rgba(0,0,0,.68), rgba(0,0,0,.25) 45%, rgba(0,0,0,0)); }
+.gl-cap { position: absolute; left: ${mm(m.margin)}; right: ${mm(m.margin)}; bottom: ${mm(m.margin * 0.7)}; color: #fff; font-family: ${stack(t.fonts.body, ethiopic)}; font-size: ${round1(m.smallPt * 1.15)}pt; letter-spacing: .04em; font-weight: 500; text-shadow: 0 0 .5mm rgba(0,0,0,.7), 0 0 1.6mm rgba(0,0,0,.55); }
+.gl-quote { position: absolute; left: ${mm(m.margin * 1.2)}; right: ${mm(m.margin * 1.2)}; top: 56%; bottom: 0; display: flex; flex-direction: column; justify-content: center; gap: 4mm; }
+.gl-q { font-family: ${stack(t.fonts.heading, ethiopic)}; font-style: italic; font-size: ${round1(m.headingPt * 1.05)}pt; line-height: 1.2; color: ${c.text}; }
+.gl-from { font-family: ${stack(t.fonts.body, ethiopic)}; font-size: ${round1(m.smallPt)}pt; letter-spacing: .16em; text-transform: uppercase; color: ${c.accent}; }
+.hb-photo { position: absolute; left: 0; right: 0; top: 0; height: 62%; overflow: hidden; }
+.hb-words { position: absolute; left: ${mm(m.margin)}; right: ${mm(m.margin)}; top: calc(62% + ${mm(m.margin * 0.8)}); display: flex; flex-direction: column; gap: 1.5mm; }
+.hb-title { font-size: ${round1(m.headingPt * 1.25)}pt; line-height: 1.05; color: ${c.text}; }
 .topo-layer { position: absolute; inset: 0; background-image: ${topoSvg(c.coverText)}; background-size: cover; opacity: .22; pointer-events: none; }
 .page:not(.cover):not(.back) .topo-layer { background-image: ${topoSvg(c.accent)}; opacity: .10; }
 .topo-layer.faint { position: absolute; inset: -${mm(m.margin)}; }
