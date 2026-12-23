@@ -3,8 +3,8 @@ import { use, useMemo, useState } from 'react';
 import { browser } from 'react-dom';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { PAGE_SIZES, paginate, renderFlipbookHtml, renderPaginatedBook } from '@tj/core';
-import { exportBundle } from '@/lib/db';
+import { PAGE_SIZES, allPhotos, paginate, renderFlipbookHtml, renderPaginatedBook } from '@tj/core';
+import { exportBundle, photoUrls } from '@/lib/db';
 import { downloadBlob, safeFileName, useJournal, usePhotoSrc, useTemplates } from '@/lib/hooks';
 import { BookFrame, printBook } from '@/components/BookFrame';
 import { TemplatePicker } from '@/components/TemplateControls';
@@ -33,7 +33,9 @@ export default function BookScreen() {
 
   async function exportPdf() {
     setPrinting(true);
-    await printBook(renderPaginatedBook(journal!, template!, book!, { photoSrc, mode: 'print' }));
+    // the PDF gets the full-size photos; the preview only ever loads screen copies
+    const full = await photoUrls(allPhotos(journal!), true);
+    await printBook(renderPaginatedBook(journal!, template!, book!, { photoSrc: full, mode: 'print' }));
     setPrinting(false);
   }
 

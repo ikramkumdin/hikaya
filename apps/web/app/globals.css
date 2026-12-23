@@ -300,7 +300,9 @@ input[type=range] { accent-color: var(--forest); width: 100%; }
   .ed-bar > .on svg { color: #F0A46E; }
 
   .book-screen .side, .tpl-editor .side { border-right: 0; }
-  .book-screen iframe, .tpl-editor iframe { height: 70dvh; }
+  .book-screen iframe, .tpl-editor iframe { height: 70dvh; flex: none; }
+  /* phones: the book first, its settings underneath */
+  .book-screen .viewer { order: -1; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 

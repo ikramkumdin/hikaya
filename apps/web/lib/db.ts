@@ -9,8 +9,9 @@ import { demoPhotoUrl } from './demo';
 import { keepStorage } from './backup';
 
 const DB_NAME = 'travel-journal';
-const VERSION = 1;
-type Store = 'journals' | 'photos' | 'templates';
+const VERSION = 2;
+/** previews: screen-sized copies of photos, so book previews stay light on phones */
+type Store = 'journals' | 'photos' | 'templates' | 'previews';
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -20,11 +21,18 @@ function open(): Promise<IDBDatabase> {
     const req = indexedDB.open(DB_NAME, VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
-      for (const s of ['journals', 'photos', 'templates'] as Store[]) {
+      for (const s of ['journals', 'photos', 'templates', 'previews'] as Store[]) {
         if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { keyPath: 'id' });
       }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      // another tab upgrading the database: let go so it can, and reopen on next use
+      req.result.onversionchange = () => {
+        req.result.close();
+        dbPromise = null;
+      };
+      resolve(req.result);
+    };
     req.onerror = () => reject(req.error);
   });
   return dbPromise;
@@ -65,7 +73,7 @@ export async function deleteJournal(j: Journal) {
   // remove photos that no other journal uses
   const others = await listJournals();
   const used = new Set(others.flatMap(photoIds));
-  for (const id of photoIds(j)) if (!used.has(id)) await tx('photos', 'readwrite', (s) => s.delete(id));
+  for (const id of photoIds(j)) if (!used.has(id)) await deletePhoto(id);
 }
 
 function photoIds(j: Journal) {
@@ -112,9 +120,58 @@ export async function photoUrl(ref: string): Promise<string> {
   return url;
 }
 
-export async function photoUrls(photos: PhotoRef[]): Promise<Record<string, string>> {
+async function deletePhoto(id: string) {
+  await tx('photos', 'readwrite', (s) => s.delete(id));
+  await tx('previews', 'readwrite', (s) => s.delete(id));
+}
+
+/** Long edge of the screen copies: sharp on a phone or laptop, a quarter of the memory of the full photo. */
+const PREVIEW_EDGE = 1200;
+let previewQueue: Promise<unknown> = Promise.resolve();
+
+/** A screen-sized copy of a photo (made once, then kept). Previews use these; the PDF uses the full photo. */
+export async function previewUrl(ref: string): Promise<string> {
+  const key = `pv:${ref}`;
+  const hit = urlCache.get(key);
+  if (hit) return hit;
+  if (isBuiltInPhoto(ref)) return photoUrl(ref);
+  const stored = await tx<{ id: string; blob: Blob } | undefined>('previews', 'readonly', (s) => s.get(ref));
+  let blob = stored?.blob;
+  if (!blob) {
+    // one at a time, so a journal full of photos never decodes them all at once
+    const job = previewQueue.then(async () => {
+      const row = await tx<{ id: string; blob: Blob } | undefined>('photos', 'readonly', (s) => s.get(ref));
+      if (!row) return undefined;
+      const bitmap = await createImageBitmap(row.blob);
+      const scale = Math.min(1, PREVIEW_EDGE / Math.max(bitmap.width, bitmap.height));
+      if (scale === 1) {
+        bitmap.close();
+        return row.blob;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      const small = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', 0.84));
+      canvas.width = canvas.height = 0;
+      if (!small) return row.blob;
+      await tx('previews', 'readwrite', (s) => s.put({ id: ref, blob: small }));
+      return small;
+    });
+    previewQueue = job.catch(() => undefined);
+    blob = await job.catch(() => undefined);
+  }
+  if (!blob) return photoUrl(ref);
+  const url = URL.createObjectURL(blob);
+  urlCache.set(key, url);
+  return url;
+}
+
+/** Image sources for a set of photos: screen copies by default, full photos for printing. */
+export async function photoUrls(photos: PhotoRef[], full = false): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
-  await Promise.all(photos.map(async (p) => (out[p.id] = await photoUrl(p.ref))));
+  await Promise.all(photos.map(async (p) => (out[p.id] = await (full ? photoUrl(p.ref) : previewUrl(p.ref)))));
   return out;
 }
 
@@ -244,7 +301,7 @@ async function importBundleData(bundle: JournalBundle, old: Journal | undefined,
   if (replace && old) {
     // drop the replaced version's photos that nothing uses any more
     const used = new Set((await listJournals()).flatMap(photoIds));
-    for (const pid of photoIds(old)) if (!used.has(pid)) await tx('photos', 'readwrite', (s) => s.delete(pid));
+    for (const pid of photoIds(old)) if (!used.has(pid)) await deletePhoto(pid);
   }
   return j;
 }

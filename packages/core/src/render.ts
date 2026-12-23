@@ -198,7 +198,7 @@ function pageShell(ctx: Ctx, cls: string, n: number, inner: string) {
 function img(ctx: Ctx, p: PhotoRef, cls = '') {
   if (p.ref.startsWith(GHOST_REF)) return `<div class="${cls} missing ghost"><span>Add a photo<small>won't print</small></span></div>`;
   const s = ctx.src(p);
-  return s ? `<img class="${cls}" src="${esc(s)}" alt="${esc(p.caption)}">` : `<div class="${cls} missing"></div>`;
+  return s ? `<img class="${cls}" src="${esc(s)}" alt="${esc(p.caption)}" decoding="async">` : `<div class="${cls} missing"></div>`;
 }
 
 function coverPhoto(j: Journal) {
@@ -331,7 +331,7 @@ function freePage(ctx: Ctx, page: FreePage, e: JournalEntry, n: number) {
         const s = p ? ctx.src(p) : '';
         // an empty frame is only a placeholder while designing: it never prints
         if (!s) return '';
-        const inner = `<img src="${esc(s)}" alt="${esc(p!.caption)}" style="object-fit:${it.fit ?? 'cover'}">`;
+        const inner = `<img src="${esc(s)}" alt="${esc(p!.caption)}" decoding="async" style="object-fit:${it.fit ?? 'cover'}">`;
         return `<div class="free-item free-photo" style="${boxCss(it)};${frame}">${inner}</div>`;
       }
       return `<div class="free-item free-text" style="${boxCss(it)};${cssText(freeTextCss(it, t, m, fonts))}">${esc(freeText(it, e))}</div>`;

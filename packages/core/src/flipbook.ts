@@ -67,12 +67,15 @@ body.flip { margin: 0; overflow: hidden; background: ${GRAIN} , radial-gradient(
 #book.open:not(.turning) .crease { opacity: 1; }
 .leaf { position: absolute; top: 0; left: ${W}px; width: ${W}px; height: ${H}px; transform-origin: left center; transform-style: preserve-3d; transition: transform 1s cubic-bezier(.645,.045,.355,1); }
 .leaf.flipped { transform: rotateY(-180deg); }
+/* only the spread in view and its neighbours are built; the rest cost nothing until you turn to them */
+.leaf.far { display: none; }
 .face { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .face.back { transform: rotateY(180deg); }
 .face .page { margin: 0 !important; box-shadow: none !important; }
 .face::before, .face::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 5; }
 /* paper grain on inner pages */
-.face::before { background-image: ${GRAIN}; background-size: 180px 180px; mix-blend-mode: multiply; opacity: .55; }
+/* (no blend mode: blending every page made phones run out of memory) */
+.face::before { background-image: ${GRAIN}; background-size: 180px 180px; opacity: .4; }
 /* pages curve down into the spine and catch a little light at the fore-edge */
 .face.front::after { background: linear-gradient(to right, rgba(0,0,0,.34) 0%, rgba(0,0,0,.16) 1.6%, rgba(0,0,0,.06) 4.5%, rgba(0,0,0,0) 10%, rgba(255,255,255,0) 90%, rgba(255,255,255,.05) 97%, rgba(0,0,0,.06) 100%); }
 .face.back::after { background: linear-gradient(to left, rgba(0,0,0,.34) 0%, rgba(0,0,0,.16) 1.6%, rgba(0,0,0,.06) 4.5%, rgba(0,0,0,0) 10%, rgba(255,255,255,0) 90%, rgba(255,255,255,.05) 97%, rgba(0,0,0,.06) 100%); }
@@ -105,6 +108,8 @@ body.flip { margin: 0; overflow: hidden; background: ${GRAIN} , radial-gradient(
   function zorder(moving) {
     leaves.forEach(function (l, i) {
       l.style.zIndex = i === moving ? L + 2 : (i < flipped ? i + 1 : L - i);
+      // keep the leaves either side of the open spread (and the one turning); hide the rest
+      l.classList.toggle('far', i !== moving && (i < flipped - 2 || i > flipped + 1));
     });
   }
   function apply(moving) {

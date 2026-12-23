@@ -1,5 +1,5 @@
 'use client';
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PAGE_SIZES, paginate, renderPaginatedBook, type BookTemplate, type Journal } from '@tj/core';
 
 const PX_PER_MM = 96 / 25.4;
@@ -16,13 +16,26 @@ export function Spread({ journal, template, photoSrc, height, width }: { journal
   const size = PAGE_SIZES[template.pageSize];
   const w = (size.width * 2 + 18) * PX_PER_MM;
   const h = (size.height + 12) * PX_PER_MM;
-  const scale = Math.min(height / h, width / w);
+  // fit the box it is in, so a phone narrower than `width` still shows both pages whole
+  const box = useRef<HTMLDivElement>(null);
+  const [avail, setAvail] = useState(width);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const fit = () => setAvail(Math.min(width, el.clientWidth - 16));
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [width]);
+  const scale = Math.min(height / h, avail / w);
+  const boxH = Math.min(height, h * scale + 8);
   return (
-    <div style={{ position: 'relative', width: '100%', height, overflow: 'hidden' }}>
+    <div ref={box} style={{ position: 'relative', width: '100%', height: boxH, overflow: 'hidden' }}>
       <iframe
         title={`${template.name} preview`}
         srcDoc={html}
-        style={{ position: 'absolute', border: 0, pointerEvents: 'none', width: w, height: h, transformOrigin: '0 0', transform: `scale(${scale})`, left: `calc(50% - ${(w * scale) / 2}px)`, top: (height - h * scale) / 2 }}
+        style={{ position: 'absolute', border: 0, pointerEvents: 'none', width: w, height: h, transformOrigin: '0 0', transform: `scale(${scale})`, left: `calc(50% - ${(w * scale) / 2}px)`, top: (boxH - h * scale) / 2 }}
       />
     </div>
   );
