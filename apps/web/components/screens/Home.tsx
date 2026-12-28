@@ -1,6 +1,6 @@
 'use client';
 import { use, useEffect, useRef, useState } from 'react';
-import { browser } from 'react-dom';
+import { browser, createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { BUILT_IN_TEMPLATES, SAMPLE_JOURNAL, bookOfTrips, type TripBook, formatRange, isDemoJournal, uid, type Journal, type PhotoRef } from '@tj/core';
@@ -13,6 +13,7 @@ import { CoverThumb } from '@/components/CoverThumb';
 import { Spread } from '@/components/Spread';
 import { TripPlans } from '@/components/TripPlans';
 import { Ic, Wave } from '@/components/Icons';
+import { AddToJournalDialog, SplitTripDialog, TripDetailsDialog } from '@/components/Dialogs';
 import { saveTripWish, signIn, useCloud } from '@/lib/cloud';
 
 const SAMPLE_SRC = demoPhotoSrc();
@@ -46,6 +47,7 @@ export default function Home() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [ask, setAsk] = useState<{ clashes: ImportClash[]; resolve: (c: ImportChoice) => void } | null>(null);
   const [books, setBooks] = useState<TripBook[]>([]);
+  const [dlg, setDlg] = useState<{ kind: 'details' | 'journal' | 'split'; trip: Journal } | null>(null);
   const reload = () => { listJournals().then(setJournals); listBooks().then(setBooks); };
   const cloud = useCloud();
   useEffect(() => {
@@ -257,6 +259,10 @@ export default function Home() {
                       {d > 0 ? <><Ic n="calendar" size={13} /> {d} {d === 1 ? 'day' : 'days'}{j.destination ? <> · {j.destination}</> : null}</> : <><Ic n="pin" size={13} /> {j.destination || `${j.entries.length} memories`}</>}
                     </span>
                     <TripMenu
+                      onEdit={() => setDlg({ kind: 'details', trip: j })}
+                      onJournal={j.plan ? undefined : () => setDlg({ kind: 'journal', trip: j })}
+                      onSplit={j.entries.length > 1 && !j.plan ? () => setDlg({ kind: 'split', trip: j }) : undefined}
+                      inJournals={books.filter((b) => b.tripIds.includes(j.id)).length}
                       onBook={() => router.push(`/book?id=${j.id}`)}
                       onDelete={() => remove(j)}
                       lifolio={cloud.user && !j.plan && !isDemoJournal(j) ? (j.wishId ? 'done' : () => toLifolio(j)) : undefined}
@@ -273,30 +279,47 @@ export default function Home() {
       )}
       </div>
       <Wave />
+      {dlg?.kind === 'details' && <TripDetailsDialog trip={dlg.trip} close={() => setDlg(null)} done={reload} />}
+      {dlg?.kind === 'journal' && <AddToJournalDialog trip={dlg.trip} close={() => setDlg(null)} done={reload} />}
+      {dlg?.kind === 'split' && <SplitTripDialog trip={dlg.trip} close={() => setDlg(null)} />}
     </div>
   );
 }
 
 /** The ⋮ menu on a trip card. */
-function TripMenu({ onBook, onDelete, lifolio }: { onBook: () => void; onDelete: () => void; lifolio?: 'done' | (() => void) }) {
-  const [open, setOpen] = useState(false);
+function TripMenu({ onBook, onDelete, lifolio, onEdit, onJournal, onSplit, inJournals }: { onBook: () => void; onDelete: () => void; lifolio?: 'done' | (() => void); onEdit: () => void; onJournal?: () => void; onSplit?: () => void; inJournals: number }) {
+  const [at, setAt] = useState<{ top: number; left: number } | null>(null);
+  const open = !!at;
+  const setOpen = (v: boolean) => { if (!v) setAt(null); };
   const box = useRef<HTMLDivElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const out = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const out = (e: PointerEvent) => !box.current?.contains(e.target as Node) && !pop.current?.contains(e.target as Node) && setAt(null);
+    const away = () => setAt(null);
     document.addEventListener('pointerdown', out);
-    return () => document.removeEventListener('pointerdown', out);
+    window.addEventListener('scroll', away, { passive: true });
+    return () => { document.removeEventListener('pointerdown', out); window.removeEventListener('scroll', away); };
   }, [open]);
   return (
     <div className="tt-menu" ref={box}>
-      <button className="tt-dots" aria-label="More" aria-expanded={open} onClick={() => setOpen((o) => !o)}><Ic n="dots" size={16} /></button>
-      {open && (
-        <div className="tt-pop" role="menu">
+      <button className="tt-dots" aria-label="More" aria-expanded={open} onClick={(e) => {
+        if (open) return setAt(null);
+        // shown over the page (not inside the card), and kept on screen
+        const r = e.currentTarget.getBoundingClientRect();
+        setAt({ top: Math.min(r.bottom + 6, window.innerHeight - 300), left: Math.max(8, Math.min(r.right - 236, window.innerWidth - 244)) });
+      }}><Ic n="dots" size={16} /></button>
+      {at && createPortal(
+        <div className="tt-pop" role="menu" ref={pop} style={{ position: 'fixed', top: at.top, left: at.left, right: 'auto' }}>
+          <button role="menuitem" onClick={() => { setOpen(false); onEdit(); }}><Ic n="pen" size={15} /> Edit details</button>
+          {onJournal && <button role="menuitem" onClick={() => { setOpen(false); onJournal(); }}><Ic n="book" size={15} /> {inJournals ? `In ${inJournals} journal${inJournals > 1 ? 's' : ''}: change…` : 'Add to a journal…'}</button>}
+          {onSplit && <button role="menuitem" onClick={() => { setOpen(false); onSplit(); }}><Ic n="star" size={15} /> Turn into a journal…</button>}
           <button role="menuitem" onClick={() => { setOpen(false); onBook(); }}><Ic n="book" size={15} /> Open as a book</button>
           {lifolio === 'done' && <span className="tt-done"><Ic n="check" size={15} /> In Lifolio</span>}
           {typeof lifolio === 'function' && <button role="menuitem" onClick={() => { setOpen(false); lifolio(); }}><Ic n="plus" size={15} /> Add to Lifolio</button>}
           <button role="menuitem" className="danger" onClick={() => { setOpen(false); onDelete(); }}>Delete trip</button>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

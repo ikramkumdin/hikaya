@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bookOfTrips, combineJournals, createEntry, createJournal, paginate, BUILT_IN_TEMPLATES, type TripBook } from '../src';
+import { bookOfTrips, combineJournals, createEntry, createJournal, paginate, splitTrip, suggestBreaks, BUILT_IN_TEMPLATES, type TripBook } from '../src';
 
 const photo = (id: string) => ({ id, ref: `p_${id}`, width: 1200, height: 800 });
 const a = createJournal({ title: 'Danakil', destination: 'Afar', startDate: '2026-03-01', endDate: '2026-03-04', coverPhoto: photo('ca'), entries: [createEntry(undefined, { title: 'Dallol', date: '2026-03-02', photos: [photo('a1')] })] });
@@ -42,5 +42,26 @@ describe('a journal of trips', () => {
     const edited = { ...a, entries: [...a.entries, createEntry(undefined, { title: 'Salt caravan' })] };
     const x = bookOfTrips({ ...book, order: 'custom', chapterPages: false }, [edited, b]);
     expect(x.entries.map((e) => e.title)).toEqual(['Dallol', 'Salt caravan', 'Crater lake', 'Monastery']);
+  });
+});
+
+describe('turn a trip into several (and back)', () => {
+  const tpl = BUILT_IN_TEMPLATES[0].id;
+  it('splits a combined book back into its trips at the title pages', () => {
+    const big = combineJournals([a, b], { title: 'Ethiopia 2026', templateId: tpl, chapterPages: true });
+    expect(suggestBreaks(big)).toEqual([3]);
+    const parts = splitTrip(big, suggestBreaks(big));
+    expect(parts.map((p) => p.title)).toEqual(['Wenchi', 'Danakil']);
+    expect(parts[0].entries.map((e) => e.title)).toEqual(['Crater lake', 'Monastery']);
+    expect(parts[1].coverPhoto?.ref).toBe('p_ca');
+    expect(parts[1].destination).toBe('Afar');
+    expect(parts[0].startDate).toBe('2026-01-10');
+  });
+  it('suggests a break where weeks pass between memories, and uses your names', () => {
+    const t = createJournal({ title: 'Year', entries: [createEntry(undefined, { title: 'A', date: '2026-01-01' }), createEntry(undefined, { title: 'B', date: '2026-01-02' }), createEntry(undefined, { title: 'C', date: '2026-02-10' })] });
+    expect(suggestBreaks(t)).toEqual([2]);
+    const parts = splitTrip(t, [2], ['Gondar', 'Bale']);
+    expect(parts.map((p) => [p.title, p.entries.length])).toEqual([['Gondar', 2], ['Bale', 1]]);
+    expect(parts[0].endDate).toBe('2026-01-02');
   });
 });

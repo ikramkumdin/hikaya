@@ -37,6 +37,7 @@ export function combineJournals(journals: Journal[], o: CombineOptions): Journal
         text: [j.subtitle, formatRange(j.startDate, j.endDate)].filter(Boolean).join('\n\n'),
         photos: cover ? [{ ...cover, id: o.stableIds ? `ch_${cover.id}` : uid('ph_') }] : [],
         layout: cover ? 'full-bleed' : 'text-first',
+        titlePage: true,
       });
     }
     for (const e of j.entries) entries.push({ ...structuredClone(e), id: o.stableIds ? `${j.id}~${e.id}` : uid('e_') });
@@ -75,4 +76,55 @@ export function bookOfTrips(b: TripBook, trips: Journal[]): Journal {
     stableIds: true,
   });
   return { ...j, coverPhoto: b.coverPhoto ?? j.coverPhoto, dedication: b.dedication, createdAt: b.createdAt, updatedAt: [b.updatedAt, ...list.map((t) => t.updatedAt)].sort().at(-1)! };
+}
+
+/** A memory that works as a trip's title page (as made by combining with title pages): one full-page photo and a line or two. */
+export function isTitlePage(e: JournalEntry): boolean {
+  if (e.titlePage) return true;
+  return e.layout === 'full-bleed' && e.photos.length <= 1 && e.text.trim().length < 160 && e.text.split(/\n\s*\n/).length <= 2;
+}
+
+/** Where a trip could split into separate trips: at title pages, and where more than `gapDays` pass between memories. */
+export function suggestBreaks(trip: Journal, gapDays = 3): number[] {
+  const out: number[] = [];
+  let last: string | undefined;
+  trip.entries.forEach((e, i) => {
+    if (i === 0) return;
+    const gap = e.date && last ? (Date.parse(e.date) - Date.parse(last)) / 864e5 : 0;
+    if (isTitlePage(e) || gap > gapDays) out.push(i);
+    if (e.date) last = e.date;
+  });
+  return out;
+}
+
+/**
+ * Split one trip into several. A new trip starts at each index in `breaks`. A part that begins with a title page takes
+ * its name, place, cover and subtitle from it (and the title page itself is dropped). The original is not changed.
+ */
+export function splitTrip(trip: Journal, breaks: number[], names: string[] = []): Journal[] {
+  const cuts = [...new Set([0, ...breaks.filter((b) => b > 0 && b < trip.entries.length)])].sort((a, b) => a - b);
+  const now = new Date().toISOString();
+  return cuts.map((start, k) => {
+    let part = trip.entries.slice(start, cuts[k + 1] ?? trip.entries.length);
+    const head = part[0] && isTitlePage(part[0]) ? part[0] : undefined;
+    if (head && part.length > 1) part = part.slice(1);
+    const dates = part.map((e) => e.date).filter((d): d is string => !!d).sort();
+    const lines = head?.text.split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean) ?? [];
+    const subtitle = lines.find((t) => !/\d{4}/.test(t) || t.length > 40);
+    const cover = head?.photos[0] ?? part.find((e) => e.photos.length)?.photos[0];
+    return {
+      id: uid('j_'),
+      title: names[k]?.trim() || head?.title || part[0]?.location || part[0]?.title || `${trip.title} ${k + 1}`,
+      subtitle,
+      destination: head?.location ?? part.find((e) => e.location)?.location,
+      author: trip.author,
+      startDate: dates[0] ?? head?.date,
+      endDate: dates.at(-1) && dates.at(-1) !== dates[0] ? dates.at(-1) : undefined,
+      coverPhoto: cover ? { ...cover } : undefined,
+      templateId: trip.templateId,
+      entries: part.map((e) => structuredClone(e)),
+      createdAt: now,
+      updatedAt: now,
+    };
+  });
 }

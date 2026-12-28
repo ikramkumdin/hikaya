@@ -8,6 +8,7 @@ import { exportBundle, photoUrls } from '@/lib/db';
 import { downloadBlob, safeFileName, useJournal, usePhotoSrc, useTemplates, useTripBook } from '@/lib/hooks';
 import { BookFrame, printBook } from '@/components/BookFrame';
 import { TemplatePicker } from '@/components/TemplateControls';
+import { JournalDetailsDialog, MergeJournalDialog, TripDetailsDialog } from '@/components/Dialogs';
 
 export default function BookScreen() {
   use(browser('The journal is stored in this browser.'));
@@ -26,6 +27,7 @@ export default function BookScreen() {
   const photoSrc = usePhotoSrc(journal);
   const [printing, setPrinting] = useState(false);
   const [view, setView] = useState<'book' | 'pages'>('book');
+  const [dlg, setDlg] = useState<'details' | 'merge' | null>(null);
 
   const template = journal ? templates.find(journal.templateId) : null;
   const book = useMemo(() => (journal && template ? paginate(journal, template) : null), [journal, template]);
@@ -70,9 +72,14 @@ export default function BookScreen() {
             <ol className="book-trips">
               {multi.trips.map((t) => <li key={t.id}><Link href={`/journal?id=${t.id}`}>{t.title || 'Untitled trip'}</Link></li>)}
             </ol>
-            <Link className="btn small" href={`/journals/edit?id=${bookId}`}>Add or remove trips</Link>
+            <div className="row" style={{ gap: 6 }}>
+              <button className="btn small" onClick={() => setDlg('details')}>Edit details</button>
+              <Link className="btn small" href={`/journals/edit?id=${bookId}`}>Add or remove trips</Link>
+              <button className="btn small ghost" onClick={() => setDlg('merge')}>Make it one trip</button>
+            </div>
           </>
         )}
+        {!bookId && <button className="btn small" style={{ marginTop: 8 }} onClick={() => setDlg('details')}>Edit trip details</button>}
         {empty > 0 && <p className="small" style={{ color: 'var(--terracotta)' }}>{empty} memor{empty === 1 ? 'y is' : 'ies are'} still empty.</p>}
 
         <span className="label">Design</span>
@@ -98,6 +105,9 @@ export default function BookScreen() {
         </div>
         <BookFrame html={html} />
       </div>
+      {dlg === 'details' && bookId && multi.book && <JournalDetailsDialog book={multi.book} trips={multi.trips} close={() => setDlg(null)} done={() => window.dispatchEvent(new Event('hikaya:changed'))} />}
+      {dlg === 'merge' && bookId && multi.book && <MergeJournalDialog book={multi.book} trips={multi.trips} close={() => setDlg(null)} />}
+      {dlg === 'details' && !bookId && single.journal && <TripDetailsDialog trip={single.journal} close={() => setDlg(null)} done={() => location.reload()} />}
     </div>
   );
 }

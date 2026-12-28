@@ -62,6 +62,8 @@ export interface JournalEntry {
   layout: EntryLayout;
   /** the pages of a 'custom' memory */
   pages?: FreePage[];
+  /** a trip's title page (made when trips are put together in one book) */
+  titlePage?: boolean;
 }
 
 /**
