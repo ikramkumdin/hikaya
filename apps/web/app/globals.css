@@ -383,6 +383,9 @@ input[type=range] { accent-color: var(--forest); width: 100%; }
 .sync-dot { position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; background: var(--teal); border: 2px solid var(--paper); }
 .sync-dot.busy { background: var(--sun); }
 .sync-dot.err { background: var(--danger); }
+.sync-dot.due { background: var(--sun); }
+.account.backup.due { border-color: #E4B48F; background: #FDF3EA; }
+.profile-pop { max-height: calc(100vh - 80px); overflow: auto; }
 .account { margin: 12px 0; padding: 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
 .account .label { margin-top: 0; }
 .next-trip { display: flex; align-items: center; gap: 16px; margin: -6px 0 34px; padding: 16px 20px; border-radius: var(--r-lg); text-decoration: none; color: var(--ink); background: linear-gradient(120deg, #EAF1EC 0%, #F6EFE2 100%); border: 1px solid var(--line); transition: transform .15s ease, box-shadow .15s ease; }
@@ -415,3 +418,39 @@ input[type=range] { accent-color: var(--forest); width: 100%; }
 .plan-toggle small { color: var(--muted); }
 .small-toggle span { font-size: 14px; }
 @media (max-width: 520px) { .trip { padding: 12px; gap: 12px; } .trip-cover { width: 76px; } }
+
+/* ---------------- combine journeys */
+.combine-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; margin: 26px 0; }
+.combine-pick { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: var(--r-lg); border: 2px solid transparent; background: var(--paper); text-align: left; cursor: pointer; }
+.combine-pick.on { border-color: var(--forest); box-shadow: 0 6px 18px rgba(29, 64, 46, .12); }
+.combine-pick b { font-family: var(--serif); font-weight: 500; font-size: 15px; }
+.combine-pick small { color: var(--muted); font-size: 12px; }
+.combine-check { position: absolute; z-index: 2; top: 16px; right: 16px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .85); border: 2px solid var(--line-strong); font-weight: 700; font-size: 13px; color: var(--ivory); }
+.combine-pick.on .combine-check { background: var(--forest); border-color: var(--forest); }
+.combine-form { padding: 20px; border-radius: var(--r-lg); background: var(--paper); border: 1px solid var(--line); margin-bottom: 40px; }
+
+/* ---------------- the globe */
+.map-page { position: relative; height: calc(100vh - 64px); height: calc(100dvh - 64px); }
+.map-box { position: absolute !important; inset: 0; width: 100%; height: 100%; background: radial-gradient(circle at 50% 45%, #183326 0%, #0d1d16 70%); }
+.map-panel { position: absolute; left: 16px; top: 16px; width: min(360px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; padding: 16px 18px; border-radius: var(--r-lg); background: rgba(255, 253, 249, .94); backdrop-filter: blur(10px); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }
+.map-stats { display: flex; gap: 18px; margin: 6px 0 12px; }
+.map-stats span { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); }
+.map-stats b { font-family: var(--serif); font-weight: 500; font-size: 28px; color: var(--ink); line-height: 1.1; }
+.map-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.map-chips .chip-btn { padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--paper); font-size: 13px; color: var(--ink); cursor: pointer; }
+.map-chips .chip-btn:hover { border-color: var(--forest); }
+.map-chips small { color: var(--muted); margin-left: 2px; }
+.map-note { margin: 12px 0 0; line-height: 1.5; }
+.pin { width: 26px; height: 34px; padding: 0; border: 0; background: none; cursor: pointer; }
+.pin::before { content: ''; display: block; width: 22px; height: 22px; margin: 0 auto; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--c); border: 3px solid #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, .35); }
+.pin.planned::before { background: #fff; border: 3px dashed var(--c); }
+.pin-pop { display: flex; flex-direction: column; gap: 4px; font-family: var(--sans); }
+.pin-pop img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 8px; margin-bottom: 4px; background: var(--sand); }
+.pin-pop b { font-family: var(--serif); font-weight: 500; font-size: 16px; }
+.pin-pop small { color: var(--muted); }
+.pin-pop a { margin-top: 4px; color: var(--forest); font-weight: 600; }
+@media (max-width: 760px) {
+  .map-page { height: calc(100dvh - 64px - 70px - env(safe-area-inset-bottom)); }
+  .map-panel { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; max-height: 42%; padding: 12px 14px; }
+  .map-stats b { font-size: 22px; }
+}

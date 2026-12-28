@@ -39,6 +39,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           </Link>
           <nav>
             <Link href="/">Library</Link>
+            <Link href="/map">Map</Link>
+            <Link href="/combine">Combine</Link>
             <Link href="/templates">Designs</Link>
           </nav>
           <span className="spacer" />

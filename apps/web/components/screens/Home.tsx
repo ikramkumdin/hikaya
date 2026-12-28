@@ -4,9 +4,8 @@ import { browser } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { BUILT_IN_TEMPLATES, SAMPLE_JOURNAL, formatRange, isDemoJournal, uid, type Journal, type PhotoRef } from '@tj/core';
-import { deleteJournal, exportBackup, importFile, listJournals, photoUrl, saveJournal, type ImportChoice, type ImportClash } from '@/lib/db';
+import { deleteJournal, importFile, listJournals, photoUrl, saveJournal, type ImportChoice, type ImportClash } from '@/lib/db';
 import { ImportDialog } from '@/components/ImportDialog';
-import { backupFileName, lastBackup, markBackedUp, needsBackup, saveFile } from '@/lib/backup';
 import { useTemplates } from '@/lib/hooks';
 import { useSettings } from '@/lib/settings';
 import { demoPhotoSrc } from '@/lib/demo';
@@ -44,24 +43,6 @@ export default function Home() {
   const [journals, setJournals] = useState<Journal[] | null>(null);
   const [covers, setCovers] = useState<Record<string, Record<string, string>>>({});
   const fileRef = useRef<HTMLInputElement>(null);
-  const [backing, setBacking] = useState(false);
-  const [lastSaved, setLastSaved] = useState<string | null>(null);
-  useEffect(() => setLastSaved(lastBackup()), []);
-
-  async function backup() {
-    setBacking(true);
-    try {
-      const { blob } = await exportBackup(templates.custom);
-      await saveFile(blob, backupFileName());
-      markBackedUp();
-      setLastSaved(lastBackup());
-    } catch (e) {
-      if ((e as Error).name !== 'AbortError') alert(`The backup could not be saved: ${(e as Error).message}`);
-    } finally {
-      setBacking(false);
-    }
-  }
-
   const [ask, setAsk] = useState<{ clashes: ImportClash[]; resolve: (c: ImportChoice) => void } | null>(null);
   const reload = () => listJournals().then(setJournals);
   const cloud = useCloud();
@@ -162,27 +143,9 @@ export default function Home() {
         </div>
         <div className="row">
           <Link className="btn primary lg" href="/new">＋ Create journal</Link>
-          <button className="btn ghost" onClick={() => fileRef.current?.click()}>Import</button>
           {importInput}
         </div>
       </header>
-
-      {journals && journals.length > 0 && (
-        <section className={`backup-card ${needsBackup(journals) && !cloud.user ? 'due' : ''}`}>
-          <div>
-            <b>{cloud.user ? 'Saved in your account' : needsBackup(journals) ? 'Time for a backup' : 'Your journals live on this device'}</b>
-            <p className="small muted">
-              {cloud.user
-                ? `Signed in as ${cloud.user.email}: your journals and photos sync to your account. A backup file is still a good extra copy.`
-                : cloud.available
-                  ? 'Sign in with Google (the same account as MIZAN and Lifolio) to keep every journal and photo in your account and open them on any device.'
-                  : <>{lastSaved ? `Backup file created ${ago(lastSaved)}. ` : 'No backup yet. '}One file holds every journal and photo. Save it to Google Drive (on iPhone: Share → Drive), and use Import to restore it.</>}
-            </p>
-          </div>
-          {cloud.available && !cloud.user && <button className="btn primary" onClick={() => signIn()}>Sign in with Google</button>}
-          <button className="btn accent" onClick={backup} disabled={backing}>{backing ? 'Preparing…' : 'Back up all'}</button>
-        </section>
-      )}
 
       {journals === null ? (
         <p className="muted">Loading your library…</p>
@@ -213,6 +176,8 @@ export default function Home() {
           <div className="row" style={{ marginBottom: 22, alignItems: 'baseline' }}>
             <h2 className="h2">All journeys</h2>
             <span className="tiny">{journals.length}</span>
+            <span className="spacer" />
+            {journals.filter((j) => !j.plan).length >= 2 && <Link className="btn ghost small" href="/combine">⧉ Combine into one book</Link>}
           </div>
           <div className="masonry">
             <Link href="/new" className="new-card"><span>＋</span><span>New journey</span></Link>
