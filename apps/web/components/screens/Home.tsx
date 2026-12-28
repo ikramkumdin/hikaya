@@ -12,6 +12,7 @@ import { demoPhotoSrc } from '@/lib/demo';
 import { CoverThumb } from '@/components/CoverThumb';
 import { Spread } from '@/components/Spread';
 import { TripPlans } from '@/components/TripPlans';
+import { Ic, Wave } from '@/components/Icons';
 import { saveTripWish, signIn, useCloud } from '@/lib/cloud';
 
 const SAMPLE_SRC = demoPhotoSrc();
@@ -147,18 +148,28 @@ export default function Home() {
     );
   }
 
+  const coverUrl = (j: Journal) => { const p = coverPhoto(j); return p ? covers[j.id]?.[p.id] : undefined; };
+  const days = (j: Journal) => {
+    if (j.startDate && j.endDate) return Math.round((new Date(j.endDate).getTime() - new Date(j.startDate).getTime()) / 864e5) + 1;
+    return new Set(j.entries.map((e) => e.date).filter(Boolean)).size || 0;
+  };
+  const taken = journals?.filter((j) => !j.plan) ?? [];
+
   return (
-    <div className="wrap fade-in">
+    <div className="scene scene-lib">
+      <i className="art art-lib-r" aria-hidden="true" />
+      <i className="art art-lib-l" aria-hidden="true" />
+      <i className="art art-topo" aria-hidden="true" />
+      <div className="wrap fade-in lib">
       <header className="lib-head">
-        <div style={{ flex: 1, minWidth: 280 }}>
+        <div style={{ flex: 1, minWidth: 260 }}>
           <div className="eyebrow">{greeting()}{name ? `, ${name}` : ''}</div>
           <h1 className="display">Your trips</h1>
           <p className="lead">Every journey has a story. Capture the little moments.</p>
+          <span className="accent-rule" aria-hidden="true" />
         </div>
-        <div className="row">
-          <Link className="btn primary lg" href="/new">＋ New trip</Link>
-          {importInput}
-        </div>
+        <Link className="btn primary lg with-ic" href="/new"><Ic n="pen" /> New trip</Link>
+        {importInput}
       </header>
 
       {journals === null ? (
@@ -166,32 +177,39 @@ export default function Home() {
       ) : (
         <>
           {recent && (
-            <Link href={`/journal?id=${recent.id}`} className="feature">
-              <CoverThumb journal={recent} template={templates.find(recent.templateId)} photoSrc={covers[recent.id] ?? {}} />
-              <div>
-                <div className="eyebrow">Continue where you left off · {ago(recent.updatedAt)}{isDemoJournal(recent) && <span className="demo-badge">Demo</span>}</div>
-                <h2 className="h2" style={{ margin: '10px 0 8px' }}>{recent.title || 'Untitled trip'}</h2>
-                <div className="tiny">{[recent.destination, formatRange(recent.startDate, recent.endDate)].filter(Boolean).join('  ·  ')}</div>
-                <p className="muted" style={{ margin: '16px 0 22px', lineHeight: 1.6 }}>
+            <Link href={`/journal?id=${recent.id}`} className="feature-card">
+              <span className="fc-photo">
+                {coverUrl(recent)
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img src={coverUrl(recent)} alt="" />
+                  : <CoverThumb journal={recent} template={templates.find(recent.templateId)} photoSrc={covers[recent.id] ?? {}} />}
+              </span>
+              <span className="fc-body">
+                <span className="pill">Continue where you left off · {ago(recent.updatedAt)}</span>
+                <span className="fc-title">{recent.title || 'Untitled trip'}{isDemoJournal(recent) && <span className="demo-badge">Demo</span>}</span>
+                <span className="fc-meta">
+                  {(recent.subtitle || formatRange(recent.startDate, recent.endDate)) && <span><Ic n="calendar" size={15} /> {formatRange(recent.startDate, recent.endDate) || recent.subtitle}</span>}
+                  {recent.destination && <span><Ic n="pin" size={15} /> {recent.destination}</span>}
+                </span>
+                <span className="fc-text">
                   {recent.entries.length
                     ? <>{recent.entries.length} {recent.entries.length === 1 ? 'memory' : 'memories'} so far. Last: <i>{recent.entries.at(-1)!.title || 'Untitled'}</i>.</>
                     : 'No memories yet. Start with the first day.'}
-                </p>
-                <div className="row">
-                  <span className="btn primary">Keep writing</span>
-                  <span className="btn" onClick={(e) => { e.preventDefault(); router.push(`/book?id=${recent.id}`); }}>Open as a book</span>
-                </div>
-              </div>
+                </span>
+                <span className="fc-btns">
+                  <span className="btn primary with-ic"><Ic n="play" size={14} /> Keep writing</span>
+                  <span className="btn with-ic" onClick={(e) => { e.preventDefault(); router.push(`/book?id=${recent.id}`); }}><Ic n="book" size={16} /> Open as a book</span>
+                </span>
+              </span>
             </Link>
           )}
 
-          {(books.length > 0 || journals.filter((j) => !j.plan && !isDemoJournal(j)).length > 1) && (
-            <section className="home-books">
-              <div className="row" style={{ alignItems: 'baseline', marginBottom: 14 }}>
-                <h2 className="h2">Journals</h2>
-                <span className="tiny">several trips in one book</span>
-                <span className="spacer" />
-                <Link className="btn ghost small" href="/journals">See all</Link>
+          {(books.length > 0 || taken.filter((j) => !isDemoJournal(j)).length > 1) && (
+            <section className="lib-sec">
+              <div className="sec-head">
+                <h2><Ic n="book" size={22} /> Journals</h2>
+                <span className="sec-rule" />
+                <Link className="sec-link" href="/journals">See all <Ic n="arrow" size={14} /></Link>
               </div>
               <div className="book-row">
                 {books.map((b) => {
@@ -204,45 +222,81 @@ export default function Home() {
                     </Link>
                   );
                 })}
-                <Link href="/journals/edit" className="book-chip new"><span>＋</span><b>New journal</b><small>e.g. a whole year</small></Link>
+                <Link href="/journals/edit" className="book-chip new"><span className="plus-dot"><Ic n="plus" size={20} /></span><b>New journal</b><small>several trips in one book</small></Link>
               </div>
             </section>
           )}
 
           <TripPlans journals={journals} covers={covers} find={templates.find} onChange={reload} />
 
-          <div className="row" style={{ marginBottom: 22, alignItems: 'baseline' }}>
-            <h2 className="h2">All trips</h2>
-            <span className="tiny">{journals.length}</span>
-            <span className="spacer" />
-            {journals.filter((j) => !j.plan).length >= 2 && <Link className="btn ghost small" href="/journals/edit">📔 Put trips in a journal</Link>}
-          </div>
-          <div className="masonry">
-            <Link href="/new" className="new-card"><span>＋</span><span>New trip</span></Link>
-            {journals.map((j) => (
-              <div key={j.id}>
-                <Link href={`/journal?id=${j.id}`} className="jcard">
-                  <CoverThumb journal={j} template={templates.find(j.templateId)} photoSrc={covers[j.id] ?? {}} />
-                </Link>
-                <div className="jcard">
-                  <div className="meta">
-                    <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
-                      <Link href={`/journal?id=${j.id}`} className="h3" style={{ textDecoration: 'none', flex: 1 }}>{j.title || 'Untitled trip'}{isDemoJournal(j) && <span className="demo-badge">Demo</span>}{j.plan && <span className="demo-badge plan-badge">Planned</span>}</Link>
-                      <button className="icon-btn" title="Delete trip" onClick={() => remove(j)}>✕</button>
-                    </div>
-                    <span className="tiny">{[j.destination, formatRange(j.startDate, j.endDate)].filter(Boolean).join(' · ') || `${j.entries.length} entries`}</span>
-                    {cloud.user && !j.plan && !isDemoJournal(j) && (j.wishId
-                      ? <span className="lifolio-tag">✓ In Lifolio</span>
-                      : <button className="lifolio-add" onClick={() => toLifolio(j)}>＋ Add to Lifolio</button>)}
+          <section className="lib-sec">
+            <div className="sec-head">
+              <h2><Ic n="star" size={22} /> All trips</h2>
+              <span className="sec-rule" />
+              {taken.length >= 2 && <Link className="sec-link" href="/journals/edit">Put trips in a journal <Ic n="arrow" size={14} /></Link>}
+            </div>
+            <div className="trip-grid">
+              <Link href="/new" className="trip-tile new">
+                <span className="plus-dot"><Ic n="plus" size={22} /></span>
+                <b>New trip</b>
+                <small>Start a new adventure</small>
+              </Link>
+              {journals.map((j) => {
+                const url = coverUrl(j);
+                const d = days(j);
+                return (
+                  <div key={j.id} className={`trip-tile ${url ? 'photo' : ''}`}>
+                    <Link href={`/journal?id=${j.id}`} className="tt-link" aria-label={j.title || 'Untitled trip'}>
+                      {url
+                        // eslint-disable-next-line @next/next/no-img-element
+                        ? <img src={url} alt="" loading="lazy" />
+                        : <span className="tt-book"><CoverThumb journal={j} template={templates.find(j.templateId)} photoSrc={covers[j.id] ?? {}} /></span>}
+                    </Link>
+                    <span className="tt-title">{j.title || 'Untitled trip'}{isDemoJournal(j) && <span className="demo-badge">Demo</span>}{j.plan && <span className="demo-badge plan-badge">Planned</span>}</span>
+                    <span className="tt-chip">
+                      {d > 0 ? <><Ic n="calendar" size={13} /> {d} {d === 1 ? 'day' : 'days'}{j.destination ? <> · {j.destination}</> : null}</> : <><Ic n="pin" size={13} /> {j.destination || `${j.entries.length} memories`}</>}
+                    </span>
+                    <TripMenu
+                      onBook={() => router.push(`/book?id=${j.id}`)}
+                      onDelete={() => remove(j)}
+                      lifolio={cloud.user && !j.plan && !isDemoJournal(j) ? (j.wishId ? 'done' : () => toLifolio(j)) : undefined}
+                    />
                   </div>
-                </div>
-              </div>
-            ))}
-          </div>
-          <p className="small muted" style={{ marginTop: 10 }}>
+                );
+              })}
+            </div>
+          </section>
+          <p className="small muted" style={{ marginTop: 18 }}>
             Want to see how it works? <button className="btn ghost small" onClick={demo}>Add the demo trip</button>
           </p>
         </>
+      )}
+      </div>
+      <Wave />
+    </div>
+  );
+}
+
+/** The ⋮ menu on a trip card. */
+function TripMenu({ onBook, onDelete, lifolio }: { onBook: () => void; onDelete: () => void; lifolio?: 'done' | (() => void) }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const out = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener('pointerdown', out);
+    return () => document.removeEventListener('pointerdown', out);
+  }, [open]);
+  return (
+    <div className="tt-menu" ref={box}>
+      <button className="tt-dots" aria-label="More" aria-expanded={open} onClick={() => setOpen((o) => !o)}><Ic n="dots" size={16} /></button>
+      {open && (
+        <div className="tt-pop" role="menu">
+          <button role="menuitem" onClick={() => { setOpen(false); onBook(); }}><Ic n="book" size={15} /> Open as a book</button>
+          {lifolio === 'done' && <span className="tt-done"><Ic n="check" size={15} /> In Lifolio</span>}
+          {typeof lifolio === 'function' && <button role="menuitem" onClick={() => { setOpen(false); lifolio(); }}><Ic n="plus" size={15} /> Add to Lifolio</button>}
+          <button role="menuitem" className="danger" onClick={() => { setOpen(false); onDelete(); }}>Delete trip</button>
+        </div>
       )}
     </div>
   );

@@ -9,6 +9,7 @@ import { useSettings } from '@/lib/settings';
 import { CoverThumb } from '@/components/CoverThumb';
 import { CURRENCIES } from '@/components/TripPlans';
 import { saveTripWish, useCloud } from '@/lib/cloud';
+import { Ic, Wave } from '@/components/Icons';
 import { photoUrl } from '@/lib/db';
 
 const STEPS = ['Name', 'When & where', 'Cover', 'Design', 'First memory'];
@@ -85,26 +86,41 @@ export default function NewJourney() {
   const next = () => (step < STEPS.length - 1 ? setStep(step + 1) : finish());
 
   return (
-    <div className="wizard">
-      <div className="steps">{STEPS.map((s, i) => <i key={s} className={i <= step ? 'on' : ''} />)}</div>
-      <div className="eyebrow">Step {step + 1} of {STEPS.length} · {STEPS[step]}</div>
+    <div className="scene scene-wiz">
+      <i className="art art-wiz-l" aria-hidden="true" />
+      <i className="art art-wiz-r" aria-hidden="true" />
+      <div className="wizard-card">
+      <ol className="step-dots" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
+        {STEPS.map((s, i) => (
+          <li key={s} className={i < step ? 'done' : i === step ? 'on' : ''}>
+            <button type="button" disabled={i > step} onClick={() => setStep(i)} aria-label={`${i + 1}. ${s}`}>{i < step ? <Ic n="check" size={14} /> : i + 1}</button>
+          </li>
+        ))}
+      </ol>
 
       <form key={step} className="fade-in" onSubmit={(e) => { e.preventDefault(); if (canNext) next(); }}>
         {step === 0 && (
           <>
-            <h1 className="display">Name your trip.</h1>
-            <p className="lead">Something you&apos;d print on the cover. You can change it later.</p>
-            <input className="big-input" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Highlands & Crater Lakes" style={{ marginTop: 26 }} />
+            <Head step={step} title="Name your trip.">Something you&apos;d print on the cover. You can change it later.</Head>
+            <label className="icon-field big" style={{ marginTop: 26 }}>
+              <Ic n="mountain" size={34} />
+              <input className="big-input" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Highlands & Crater Lakes" aria-label="Trip name" />
+            </label>
             <span className="label">A subtitle (optional)</span>
-            <input className="input" value={subtitle} onChange={(e) => setSubtitle(e.target.value)} placeholder="Three weekends around Addis Ababa" />
+            <label className="icon-field">
+              <Ic n="feather" size={20} />
+              <input className="input" value={subtitle} onChange={(e) => setSubtitle(e.target.value)} placeholder="Three weekends around Addis Ababa" />
+            </label>
           </>
         )}
         {step === 1 && (
           <>
-            <h1 className="display">When and where?</h1>
-            <p className="lead">The destination appears as a small label on the cover and title page.</p>
+            <Head step={step} title="When and where?">The destination appears as a small label on the cover and title page.</Head>
             <span className="label">Destination</span>
-            <input className="big-input" autoFocus value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Ethiopian Highlands" />
+            <label className="icon-field big">
+              <Ic n="pin" size={30} />
+              <input className="big-input" autoFocus value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Ethiopian Highlands" aria-label="Destination" />
+            </label>
             <div className="grid2" style={{ marginTop: 8 }}>
               <div><span className="label">From</span><input className="input" type="date" value={startDate} onChange={(e) => { setStart(e.target.value); if (e.target.value > today()) setPlanning(true); }} /></div>
               <div><span className="label">To</span><input className="input" type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEnd(e.target.value)} /></div>
@@ -135,8 +151,7 @@ export default function NewJourney() {
         )}
         {step === 2 && (
           <>
-            <h1 className="display">Choose a cover photo.</h1>
-            <p className="lead">Pick the one photo that says it all. Skip for now and the first photo you add will be used.</p>
+            <Head step={step} title="Choose a cover photo.">Pick the one photo that says it all. Skip for now and the first photo you add will be used.</Head>
             <div className="drop" style={{ marginTop: 26 }} onClick={() => fileRef.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pickCover(e.dataTransfer.files[0]); }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {coverUrl ? <img src={coverUrl} alt="Cover" /> : busy ? 'Adding…' : <><span style={{ fontFamily: 'var(--serif)', fontSize: 26 }}>＋</span><span>Click or drop a photo</span></>}
@@ -147,8 +162,7 @@ export default function NewJourney() {
         )}
         {step === 3 && (
           <>
-            <h1 className="display">Pick a book design.</h1>
-            <p className="lead">This is your cover in each style. You can fine-tune fonts, colours and layouts in the editor.</p>
+            <Head step={step} title="Pick a book design.">This is your cover in each style. You can fine-tune fonts, colours and layouts in the editor.</Head>
             <div className="tpl-pick" style={{ marginTop: 26 }}>
               {templates.all.map((t) => (
                 <button type="button" key={t.id} className={`tpl-option ${t.id === templateId ? 'on' : ''}`} onClick={() => setTemplateId(t.id)}>
@@ -164,9 +178,11 @@ export default function NewJourney() {
         )}
         {step === 4 && (
           <>
-            <h1 className="display">Start adding memories.</h1>
-            <p className="lead">What&apos;s the first moment you want to remember? One title is enough. You&apos;ll write the story next.</p>
-            <input className="big-input" autoFocus value={firstTitle} onChange={(e) => setFirstTitle(e.target.value)} placeholder="Sunrise on Entoto" style={{ marginTop: 26 }} />
+            <Head step={step} title="Start adding memories.">What&apos;s the first moment you want to remember? One title is enough. You&apos;ll write the story next.</Head>
+            <label className="icon-field big" style={{ marginTop: 26 }}>
+              <Ic n="pen" size={30} />
+              <input className="big-input" autoFocus value={firstTitle} onChange={(e) => setFirstTitle(e.target.value)} placeholder="Sunrise on Entoto" aria-label="First memory" />
+            </label>
           </>
         )}
 
@@ -174,11 +190,29 @@ export default function NewJourney() {
           {step > 0 && <button type="button" className="btn lg ghost" onClick={() => setStep(step - 1)}>← Back</button>}
           <span className="spacer" />
           {(step === 1 || step === 2) && <button type="button" className="btn lg ghost" onClick={next}>Skip</button>}
-          <button type="submit" className="btn lg primary" disabled={!canNext || busy}>
-            {step === STEPS.length - 1 ? (firstTitle.trim() ? 'Create trip & write' : 'Create trip') : 'Continue →'}
+          <button type="submit" className="btn lg primary with-ic" disabled={!canNext || busy}>
+            {step === STEPS.length - 1 ? (firstTitle.trim() ? 'Create trip & write' : 'Create trip') : <>Continue <Ic n="arrow" size={18} /></>}
           </button>
         </div>
       </form>
+      <i className="wiz-hills" aria-hidden="true" />
+      </div>
+      <Wave />
+    </div>
+  );
+}
+
+/** The heading of each step: the Hikaya mark, then the step, its title and a line of help. */
+function Head({ step, title, children }: { step: number; title: string; children: React.ReactNode }) {
+  return (
+    <div className="wiz-head">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/brand/hikaya-mark.png" alt="" className="wiz-mark" />
+      <div>
+        <div className="eyebrow">Step {step + 1} of {STEPS.length} · {STEPS[step]}</div>
+        <h1 className="display">{title}</h1>
+        <p className="lead">{children}</p>
+      </div>
     </div>
   );
 }

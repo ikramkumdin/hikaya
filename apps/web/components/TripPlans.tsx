@@ -6,6 +6,7 @@ import { formatRange, type BookTemplate, type Journal } from '@tj/core';
 import { photoUrl, saveJournal } from '@/lib/db';
 import { getTripWish, saveTripWish, setTripWishStatus, signIn, useCloud, type TripWish } from '@/lib/cloud';
 import { CoverThumb } from '@/components/CoverThumb';
+import { Ic } from '@/components/Icons';
 
 export const CURRENCIES = ['ETB', 'USD', 'EUR', 'GBP', 'SAR', 'AED'];
 const MIZAN = 'https://mizan-blue-kappa.vercel.app/#/wishlist';
@@ -34,12 +35,11 @@ export function TripPlans({ journals, covers, find, onChange }: { journals: Jour
       </Link>
     );
   return (
-    <section className="trips">
-      <div className="row" style={{ alignItems: 'baseline', marginBottom: 14 }}>
-        <h2 className="h2">Trips I&apos;m planning</h2>
-        <span className="tiny">{plans.length}</span>
-        <span className="spacer" />
-        <Link className="btn ghost small" href="/new?plan=1">＋ Plan a trip</Link>
+    <section className="lib-sec trips">
+      <div className="sec-head">
+        <h2><Ic n="pin" size={22} /> Trips I&apos;m planning</h2>
+        <span className="sec-rule" />
+        <Link className="sec-link" href="/new?plan=1"><Ic n="plus" size={14} /> Plan a trip <Ic n="arrow" size={14} /></Link>
       </div>
       <div className="trip-list">
         {plans.map((j) => <TripCard key={j.id} j={j} cover={covers[j.id] ?? {}} template={find(j.templateId)} onChange={onChange} />)}
@@ -58,6 +58,8 @@ function TripCard({ j, cover, template, onChange }: { j: Journal; cover: Record<
   }, [user, wishId]);
   const days = daysTo(j.startDate);
   const plan = j.plan!;
+  const cp = j.coverPhoto ?? j.entries.find((e) => e.photos.length)?.photos[0];
+  const photo = cp ? cover[cp.id] : undefined;
   async function went() {
     if (!confirm(`Mark "${j.title}" as a trip you took? It stays in your library as a journal to fill with memories.`)) return;
     if (wishId && user) await setTripWishStatus(wishId, 'completed').catch(() => undefined);
@@ -66,25 +68,29 @@ function TripCard({ j, cover, template, onChange }: { j: Journal; cover: Record<
   }
   return (
     <article className="trip">
-      <Link href={`/journal?id=${j.id}`} className="trip-cover"><CoverThumb journal={j} template={template} photoSrc={cover} /></Link>
+      <Link href={`/journal?id=${j.id}`} className="trip-cover">
+        {photo
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={photo} alt="" />
+          : <CoverThumb journal={j} template={template} photoSrc={cover} />}
+      </Link>
       <div className="trip-body">
-        <Link href={`/journal?id=${j.id}`} className="h3 trip-title">{j.title || 'Untitled trip'}</Link>
-        <span className="tiny">{[j.destination, formatRange(j.startDate, j.endDate)].filter(Boolean).join(' · ') || 'No dates yet'}</span>
-        {days !== undefined && days >= 0 && <span className="trip-days">{days === 0 ? 'Today!' : `in ${days} day${days === 1 ? '' : 's'}`}</span>}
-        <p className="trip-budget">{plan.budget ? <>Budget <b>{money(plan.budget, plan.currency ?? 'ETB')}</b></> : 'No budget yet'}</p>
+        <Link href={`/journal?id=${j.id}`} className="trip-title">{j.title || 'Untitled trip'}</Link>
+        {(j.subtitle || j.startDate) && <span className="trip-line"><Ic n="calendar" size={14} /> {[formatRange(j.startDate, j.endDate), j.subtitle].filter(Boolean).join(' · ')}</span>}
+        {j.destination && <span className="trip-line"><Ic n="pin" size={14} /> {j.destination}</span>}
+        <span className="trip-line">
+          {days !== undefined && days >= 0 && <span className="trip-days">{days === 0 ? 'Today!' : `in ${days} day${days === 1 ? '' : 's'}`}</span>}
+          <span className="trip-budget">{plan.budget ? <>Budget <b>{money(plan.budget, plan.currency ?? 'ETB')}</b></> : 'No budget yet'}</span>
+        </span>
         {wishId && user ? (
-          <p className="trip-wish">
-            {wish?.status === 'completed' ? '✓ Done' : wish ? '💰 On your wishlist' : '💰 Saved to your wishlist'}
-            {' · '}<a href={MIZAN} target="_blank" rel="noreferrer" className="link">Save in MIZAN</a>
-          </p>
+          <span className="trip-wish"><Ic n="bookmark" size={14} /> {wish?.status === 'completed' ? 'Done' : 'On your wishlist'} · <a href={MIZAN} target="_blank" rel="noreferrer">Save in MIZAN</a></span>
         ) : null}
-        <div className="trip-btns">
-          {available && !user && <button className="btn small" onClick={signIn}>Sign in to save for it</button>}
-          {user && !wishId && <button className="btn small primary" onClick={() => setEdit(true)}>💰 Save for this trip</button>}
-          {user && wishId && <button className="btn small ghost" onClick={() => setEdit(true)}>Edit budget</button>}
-          {!available && <button className="btn small ghost" onClick={() => setEdit(true)}>Budget</button>}
-          <button className="btn small ghost" onClick={went}>We went ✓</button>
-        </div>
+      </div>
+      <div className="trip-btns">
+        {available && !user && <button className="tb" onClick={signIn}><Ic n="bookmark" size={16} /> Sign in to save</button>}
+        {user && !wishId && <button className="tb strong" onClick={() => setEdit(true)}><Ic n="bookmark" size={16} /> Save for this trip</button>}
+        {(wishId || !available) && <button className="tb" onClick={() => setEdit(true)}><Ic n="pen" size={16} /> {plan.budget ? 'Edit budget' : 'Budget'}</button>}
+        <button className="tb" onClick={went}><Ic n="eye" size={16} /> We went</button>
       </div>
       {edit && <PlanDialog j={j} close={() => setEdit(false)} done={(w) => { setWish(w); onChange(); }} />}
     </article>
