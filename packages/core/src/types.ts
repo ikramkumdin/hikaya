@@ -82,6 +82,8 @@ export interface Journal {
   demo?: boolean;
   /** a trip you're still planning (not taken yet): its budget, and its wish in the shared wishlist (MIZAN, Lifolio) */
   plan?: { budget?: number; currency?: string; wishId?: string };
+  /** a trip you took, added to Lifolio as a travel experience (its id on the shared wishlist) */
+  wishId?: string;
   createdAt: string;
   updatedAt: string;
 }

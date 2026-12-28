@@ -12,7 +12,7 @@ import { demoPhotoSrc } from '@/lib/demo';
 import { CoverThumb } from '@/components/CoverThumb';
 import { Spread } from '@/components/Spread';
 import { TripPlans } from '@/components/TripPlans';
-import { signIn, useCloud } from '@/lib/cloud';
+import { saveTripWish, signIn, useCloud } from '@/lib/cloud';
 
 const SAMPLE_SRC = demoPhotoSrc();
 
@@ -91,6 +91,19 @@ export default function Home() {
     } catch (e) {
       setAsk(null);
       alert((e as Error).message);
+    }
+  }
+
+  /** a trip you took → Lifolio, as a travel experience (with its cover and a link back here) */
+  async function toLifolio(j: Journal) {
+    try {
+      const p = coverPhoto(j);
+      const blob = p ? await fetch(await photoUrl(p.ref)).then((r) => r.blob()).catch(() => undefined) : undefined;
+      const wishId = await saveTripWish(j, 0, 'ETB', blob, true);
+      await saveJournal({ ...j, wishId, updatedAt: new Date().toISOString() });
+      reload();
+    } catch (e) {
+      alert(`Couldn't add it to Lifolio: ${(e as Error).message}`);
     }
   }
 
@@ -193,6 +206,9 @@ export default function Home() {
                       <button className="icon-btn" title="Delete journal" onClick={() => remove(j)}>✕</button>
                     </div>
                     <span className="tiny">{[j.destination, formatRange(j.startDate, j.endDate)].filter(Boolean).join(' · ') || `${j.entries.length} entries`}</span>
+                    {cloud.user && !j.plan && !isDemoJournal(j) && (j.wishId
+                      ? <span className="lifolio-tag">✓ In Lifolio</span>
+                      : <button className="lifolio-add" onClick={() => toLifolio(j)}>＋ Add to Lifolio</button>)}
                   </div>
                 </div>
               </div>

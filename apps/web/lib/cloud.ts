@@ -182,9 +182,9 @@ export type TripWish = {
 export const signedIn = () => !!me;
 
 /** Put a planned trip on your wishlist (or update it), so you can save for it in MIZAN and see it in Lifolio. Returns the wish id. */
-export async function saveTripWish(j: Journal, budget: number, currency: string, cover?: Blob): Promise<string> {
+export async function saveTripWish(j: Journal, budget: number, currency: string, cover?: Blob, done = false): Promise<string> {
   if (!me) throw new Error('Sign in first');
-  const id = j.plan?.wishId ?? `trip_${j.id}`;
+  const id = j.plan?.wishId ?? j.wishId ?? `trip_${j.id}`;
   const old = await getDoc(ref('wishes', id)).catch(() => undefined);
   const prev = old?.exists() ? (old.data() as TripWish) : undefined;
   const image = cover ? await small(cover) : prev?.image;
@@ -193,14 +193,15 @@ export async function saveTripWish(j: Journal, budget: number, currency: string,
   const w: TripWish = {
     ...(prev ?? {}),
     id,
-    name: prev?.name ?? `Trip: ${place}`,
+    name: prev?.name ?? (done ? place : `Trip: ${place}`),
     price: budget,
     currency,
     priority: prev?.priority ?? 'medium',
     image,
-    note: prev?.note ?? [`A trip I'm planning in Hikaya${when ? `, ${when}` : ''}.`, j.subtitle].filter(Boolean).join(' '),
+    note: prev?.note ?? [done ? `A trip I took${when ? ` in ${when}` : ''}. The story is in Hikaya.` : `A trip I'm planning in Hikaya${when ? `, ${when}` : ''}.`, j.subtitle].filter(Boolean).join(' '),
     link: `${location.origin}/journal?id=${j.id}`,
-    status: prev?.status ?? 'want',
+    status: done ? 'completed' : prev?.status ?? 'want',
+    ...(done ? { boughtOn: j.endDate || j.startDate || new Date().toISOString().slice(0, 10) } : {}),
     trip: { journalId: j.id, destination: j.destination, startDate: j.startDate, endDate: j.endDate },
     createdAt: prev?.createdAt ?? new Date().toISOString(),
     updatedAt: new Date().toISOString(),

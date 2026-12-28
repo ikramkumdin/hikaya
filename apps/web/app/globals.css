@@ -454,3 +454,7 @@ input[type=range] { accent-color: var(--forest); width: 100%; }
   .map-panel { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; max-height: 42%; padding: 12px 14px; }
   .map-stats b { font-size: 22px; }
 }
+
+.lifolio-add { align-self: flex-start; margin-top: 4px; padding: 0; border: 0; background: none; color: var(--teal); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.lifolio-add:hover { text-decoration: underline; }
+.lifolio-tag { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
