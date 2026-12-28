@@ -62,11 +62,11 @@ export default function JournalEditor() {
     return () => clearTimeout(t);
   }, [sel, book, view]);
 
-  if (journal === undefined) return <div className="wrap muted">Opening your journal…</div>;
+  if (journal === undefined) return <div className="wrap muted">Opening your trip…</div>;
   if (journal === null)
     return (
       <div className="wrap">
-        <p>This journal was not found on this device.</p>
+        <p>This trip was not found on this device.</p>
         <Link className="btn" href="/">Back to the library</Link>
       </div>
     );
@@ -113,7 +113,7 @@ export default function JournalEditor() {
           <span className="spacer" />
           <span className="saving">{saving ? 'Saving…' : 'Saved'}</span>
         </div>
-        <div className="nav-title">{journal.title || 'Untitled journal'}</div>
+        <div className="nav-title">{journal.title || 'Untitled trip'}</div>
         <div className="tiny" style={{ margin: '0 8px 14px' }}>{book ? `${book.pages.length} pages` : ''}{template ? ` · ${template.name}` : ''}</div>
 
         <ul className="nav-list">
@@ -228,7 +228,7 @@ function BookDetails({ journal, update, photoSrc }: { journal: Journal; update: 
   return (
     <div className="fade-in">
       <div className="eyebrow">Cover &amp; details</div>
-      <TitleField label="Journal title" value={journal.title} placeholder="Journal title" onChange={(v) => set('title', v)} />
+      <TitleField label="Trip title" value={journal.title} placeholder="Trip title" onChange={(v) => set('title', v)} />
       <input className="input" value={journal.subtitle ?? ''} placeholder="Subtitle" aria-label="Subtitle" onChange={(e) => set('subtitle', e.target.value)} />
       <span className="label">Destination</span>
       <input className="input" value={journal.destination ?? ''} placeholder="Ethiopian Highlands" aria-label="Destination" onChange={(e) => set('destination', e.target.value)} />

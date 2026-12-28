@@ -3,15 +3,16 @@
  * Local-first storage in the browser (IndexedDB). The database keeps its original name so existing journals stay.
  * journals: Journal JSON · photos: { id, blob } · templates: custom BookTemplate JSON
  */
-import type { BookTemplate, Journal, JournalBundle, PhotoRef } from '@tj/core';
+import type { BookTemplate, Journal, JournalBundle, PhotoRef, TripBook } from '@tj/core';
 import { uid, isBuiltInPhoto, builtInPlaceholder } from '@tj/core';
 import { demoPhotoUrl } from './demo';
 import { keepStorage } from './backup';
 
 const DB_NAME = 'travel-journal';
-const VERSION = 2;
+const VERSION = 3;
 /** previews: screen-sized copies of photos, so book previews stay light on phones */
-type Store = 'journals' | 'photos' | 'templates' | 'previews';
+/** books: journals (several trips in one book) */
+type Store = 'journals' | 'photos' | 'templates' | 'previews' | 'books';
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -22,6 +23,8 @@ export const sync: {
   templateSaved?: (t: BookTemplate) => void;
   templateDeleted?: (id: string) => void;
   photoAdded?: (ref: string, blob: Blob) => void;
+  bookSaved?: (b: TripBook) => void;
+  bookDeleted?: (id: string) => void;
   missingPhoto?: (ref: string) => Promise<Blob | undefined>;
 } = {};
 /** tells open screens that journals changed (for example, from another device) */
@@ -33,7 +36,7 @@ function open(): Promise<IDBDatabase> {
     const req = indexedDB.open(DB_NAME, VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
-      for (const s of ['journals', 'photos', 'templates', 'previews'] as Store[]) {
+      for (const s of ['journals', 'photos', 'templates', 'previews', 'books'] as Store[]) {
         if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { keyPath: 'id' });
       }
     };
@@ -105,6 +108,24 @@ export async function removeJournalHere(j: Journal) {
 function photoIds(j: Journal) {
   return [j.coverPhoto, ...j.entries.flatMap((e) => e.photos)].filter(Boolean).map((p) => p!.ref);
 }
+
+// ---------------------------------------------------------------- journals (several trips in one book)
+
+export async function listBooks(): Promise<TripBook[]> {
+  const all = await tx<TripBook[]>('books', 'readonly', (s) => s.getAll());
+  return all.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+export const getBook = (id: string) => tx<TripBook | undefined>('books', 'readonly', (s) => s.get(id));
+export async function saveBook(b: TripBook) {
+  await tx('books', 'readwrite', (s) => s.put(b));
+  sync.bookSaved?.(b);
+}
+export async function deleteBook(id: string) {
+  await tx('books', 'readwrite', (s) => s.delete(id));
+  sync.bookDeleted?.(id);
+}
+export const putBookHere = (b: TripBook) => tx('books', 'readwrite', (s) => s.put(b));
+export const deleteBookHere = (id: string) => tx('books', 'readwrite', (s) => s.delete(id));
 
 // ---------------------------------------------------------------- templates
 

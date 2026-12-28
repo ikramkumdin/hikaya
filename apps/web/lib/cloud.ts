@@ -7,11 +7,11 @@
 import { useSyncExternalStore } from 'react';
 import { collection, deleteDoc, doc, getDoc, onSnapshot, setDoc, type Unsubscribe } from 'firebase/firestore';
 import { onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut as fbSignOut, type User } from 'firebase/auth';
-import { isBuiltInPhoto, type BookTemplate, type Journal } from '@tj/core';
+import { isBuiltInPhoto, type BookTemplate, type Journal, type TripBook } from '@tj/core';
 import { google, loadFirebase, why, type Fb } from './firebase';
 import type { Auth } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
-import { announce, getJournal, getPhotoBlob, listCustomTemplates, listJournals, putJournalHere, putTemplateHere, deleteTemplateHere, removeJournalHere, sync } from './db';
+import { announce, deleteBookHere, getBook, listBooks, putBookHere, getJournal, getPhotoBlob, listCustomTemplates, listJournals, putJournalHere, putTemplateHere, deleteTemplateHere, removeJournalHere, sync } from './db';
 
 type Tomb = { id: string; deleted: true; updatedAt: string };
 /** available: this site is connected to Firebase, so you can sign in */
@@ -106,11 +106,14 @@ function start(uid: string) {
   stop();
   me = uid;
   let merged = false;
+  let booksMerged = false;
   sync.journalSaved = (j) => void pushJournal(j);
   sync.journalDeleted = (id) => void setDoc(ref('hikaya_journals', id), { id, deleted: true, updatedAt: new Date().toISOString() } satisfies Tomb).catch(report);
   sync.templateSaved = (t) => void setDoc(ref('hikaya_templates', t.id), clean(t)).catch(report);
   sync.templateDeleted = (id) => void deleteDoc(ref('hikaya_templates', id)).catch(report);
   sync.photoAdded = (r, b) => void uploadPhoto(r, b).catch(report);
+  sync.bookSaved = (b) => void (async () => { if (b.coverPhoto) await uploadPhoto(b.coverPhoto.ref).catch(report); await setDoc(ref('hikaya_books', b.id), clean(b)); })().catch(report);
+  sync.bookDeleted = (id) => void setDoc(ref('hikaya_books', id), { id, deleted: true, updatedAt: new Date().toISOString() } satisfies Tomb).catch(report);
   sync.missingPhoto = async (r) => {
     try {
       const d = await getDoc(ref('hikaya_photos', r));
@@ -142,6 +145,27 @@ function start(uid: string) {
         }
         if (changed) announce();
       })().catch(report));
+    }, report),
+    onSnapshot(col('hikaya_books'), { includeMetadataChanges: true }, (snap) => {
+      void (async () => {
+        const remote = new Map<string, TripBook | Tomb>();
+        snap.forEach((d) => remote.set(d.id, d.data() as TripBook | Tomb));
+        let changed = false;
+        for (const r of remote.values()) {
+          const here = await getBook(r.id);
+          if ('deleted' in r) {
+            if (here && here.updatedAt <= r.updatedAt) { await deleteBookHere(r.id); changed = true; }
+          } else if (!here || here.updatedAt < r.updatedAt) { await putBookHere(r); changed = true; }
+        }
+        if (!booksMerged && !snap.metadata.fromCache) {
+          booksMerged = true;
+          for (const b of await listBooks()) {
+            const r = remote.get(b.id);
+            if (!r || (!('deleted' in r) && r.updatedAt < b.updatedAt)) await setDoc(ref('hikaya_books', b.id), clean(b));
+          }
+        }
+        if (changed) announce();
+      })().catch(report);
     }, report),
     onSnapshot(col('hikaya_templates'), (snap) => {
       void (async () => {

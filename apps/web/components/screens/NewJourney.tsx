@@ -14,7 +14,7 @@ import { photoUrl } from '@/lib/db';
 const STEPS = ['Name', 'When & where', 'Cover', 'Design', 'First memory'];
 
 export default function NewJourney() {
-  use(browser('The new journal is saved in this browser.'));
+  use(browser('The new trip is saved in this browser.'));
   const router = useRouter();
   const { name: myName } = useSettings();
   const templates = useTemplates();
@@ -92,7 +92,7 @@ export default function NewJourney() {
       <form key={step} className="fade-in" onSubmit={(e) => { e.preventDefault(); if (canNext) next(); }}>
         {step === 0 && (
           <>
-            <h1 className="display">Name your journey.</h1>
+            <h1 className="display">Name your trip.</h1>
             <p className="lead">Something you&apos;d print on the cover. You can change it later.</p>
             <input className="big-input" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Highlands & Crater Lakes" style={{ marginTop: 26 }} />
             <span className="label">A subtitle (optional)</span>
@@ -175,7 +175,7 @@ export default function NewJourney() {
           <span className="spacer" />
           {(step === 1 || step === 2) && <button type="button" className="btn lg ghost" onClick={next}>Skip</button>}
           <button type="submit" className="btn lg primary" disabled={!canNext || busy}>
-            {step === STEPS.length - 1 ? (firstTitle.trim() ? 'Create journal & write' : 'Create journal') : 'Continue →'}
+            {step === STEPS.length - 1 ? (firstTitle.trim() ? 'Create trip & write' : 'Create trip') : 'Continue →'}
           </button>
         </div>
       </form>

@@ -38,13 +38,13 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
             <span className="brand-word">HIKAYA</span>
           </Link>
           <nav>
-            <Link href="/">Library</Link>
+            <Link href="/">Trips</Link>
             <Link href="/map">Map</Link>
-            <Link href="/combine">Combine</Link>
+            <Link href="/journals">Journals</Link>
             <Link href="/templates">Designs</Link>
           </nav>
           <span className="spacer" />
-          <Link href="/new" className="btn small primary new-btn">＋ New journey</Link>
+          <Link href="/new" className="btn small primary new-btn">＋ New trip</Link>
           <ProfileMenu />
         </header>
         <main>{children}</main>

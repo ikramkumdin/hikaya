@@ -1,7 +1,7 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { BUILT_IN_TEMPLATES, allPhotos, findTemplate, touch, type BookTemplate, type Journal } from '@tj/core';
-import { getJournal, listCustomTemplates, photoUrls, saveJournal } from './db';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BUILT_IN_TEMPLATES, allPhotos, bookOfTrips, findTemplate, touch, type BookTemplate, type Journal, type TripBook } from '@tj/core';
+import { getBook, getJournal, listCustomTemplates, listJournals, photoUrls, saveBook, saveJournal } from './db';
 
 export function useTemplates() {
   const [custom, setCustom] = useState<BookTemplate[]>([]);
@@ -97,4 +97,26 @@ export function downloadBlob(blob: Blob, name: string) {
 
 export function safeFileName(s: string) {
   return (s || 'travel-journal').replace(/[^\p{L}\p{N} _.-]+/gu, '').trim().replace(/\s+/g, ' ') || 'travel-journal';
+}
+
+/** A journal (several trips) as one book, rebuilt from its trips so their latest changes show. */
+export function useTripBook(id: string | null) {
+  const [book, setBook] = useState<TripBook | null | undefined>(undefined);
+  const [trips, setTrips] = useState<Journal[]>([]);
+  useEffect(() => {
+    if (!id) return;
+    const load = () => Promise.all([getBook(id), listJournals()]).then(([b, ts]) => { setBook(b ?? null); setTrips(ts); });
+    load();
+    window.addEventListener('hikaya:changed', load);
+    return () => window.removeEventListener('hikaya:changed', load);
+  }, [id]);
+  const journal = useMemo(() => (book ? bookOfTrips(book, trips) : book), [book, trips]);
+  const save = useCallback(async (change: Partial<TripBook>) => {
+    if (!book) return;
+    const next = { ...book, ...change, updatedAt: new Date().toISOString() };
+    setBook(next);
+    await saveBook(next);
+  }, [book]);
+  const tripList = useMemo(() => (book ? book.tripIds.map((t) => trips.find((x) => x.id === t)).filter((x): x is Journal => !!x) : []), [book, trips]);
+  return { book, journal, trips: tripList, save };
 }

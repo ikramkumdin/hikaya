@@ -64,6 +64,28 @@ export interface JournalEntry {
   pages?: FreePage[];
 }
 
+/**
+ * A journal: several trips in one book (a year, a month, a season). It only points at the trips, so editing a trip
+ * changes every journal it is in. (In code a single trip is still a `Journal`.)
+ */
+export interface TripBook {
+  id: string;
+  title: string;
+  subtitle?: string;
+  author?: string;
+  /** the journal's own cover; otherwise the first trip's */
+  coverPhoto?: PhotoRef;
+  dedication?: string;
+  templateId: string;
+  /** the trips in it, in your order when `order` is 'custom' */
+  tripIds: string[];
+  order: 'date' | 'custom';
+  /** a title page before each trip (its cover, name, place and dates) */
+  chapterPages: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type PageSizeId = 'A5' | 'A4' | 'Letter' | 'Square';
 
 export interface Journal {

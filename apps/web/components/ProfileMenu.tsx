@@ -79,7 +79,7 @@ export function ProfileMenu() {
               <>
                 <p className="small" style={{ margin: '0 0 6px', lineHeight: 1.5 }}>
                   Signed in as <b>{cloud.user.email}</b>.<br />
-                  {cloud.error ? <span style={{ color: 'var(--danger)' }}>Sync problem: {cloud.error}</span> : cloud.syncing ? 'Syncing…' : '✓ Journals and photos are saved in your account.'}
+                  {cloud.error ? <span style={{ color: 'var(--danger)' }}>Sync problem: {cloud.error}</span> : cloud.syncing ? 'Syncing…' : '✓ Trips, journals and photos are saved in your account.'}
                 </p>
                 <button className="btn small ghost" onClick={() => signOut()}>Sign out</button>
               </>
@@ -92,7 +92,7 @@ export function ProfileMenu() {
               </>
             ) : (
               <p className="small muted" style={{ margin: 0, lineHeight: 1.5 }}>
-                {cloud.ready ? 'Journals and photos are saved on this device only.' : 'Connecting to your account…'}
+                {cloud.ready ? 'Trips, journals and photos are saved on this device only.' : 'Connecting to your account…'}
                 {cloud.ready && cloud.why && <><br /><span className="tiny">Sign-in isn&apos;t available: {cloud.why}.</span></>}
               </p>
             )}
@@ -101,7 +101,7 @@ export function ProfileMenu() {
               <p className="small muted" style={{ margin: '2px 0 8px', lineHeight: 1.5 }}>
                 {due && !cloud.user ? <b style={{ color: '#8E3F18' }}>Time for a backup. </b> : null}
                 {last ? `Last one: ${new Date(last).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}. ` : 'None yet. '}
-                {cloud.user ? 'An extra copy of every journal and photo, to keep in Google Drive.' : 'One file holds every journal and photo. Keep it in Google Drive.'}
+                {cloud.user ? 'An extra copy of every trip and photo, to keep in Google Drive.' : 'One file holds every trip and photo. Keep it in Google Drive.'}
               </p>
               <div className="row" style={{ gap: 6 }}>
                 <button className="btn small accent" onClick={backup} disabled={backing}>{backing ? 'Preparing…' : 'Back up all'}</button>

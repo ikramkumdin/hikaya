@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { combineJournals, createEntry, createJournal, paginate, BUILT_IN_TEMPLATES } from '../src';
+import { bookOfTrips, combineJournals, createEntry, createJournal, paginate, BUILT_IN_TEMPLATES, type TripBook } from '../src';
 
 const photo = (id: string) => ({ id, ref: `p_${id}`, width: 1200, height: 800 });
 const a = createJournal({ title: 'Danakil', destination: 'Afar', startDate: '2026-03-01', endDate: '2026-03-04', coverPhoto: photo('ca'), entries: [createEntry(undefined, { title: 'Dallol', date: '2026-03-02', photos: [photo('a1')] })] });
@@ -26,5 +26,21 @@ describe('combine journeys', () => {
   it('makes a book that paginates', () => {
     const j = combineJournals([a, b], { title: 'Ethiopia 2026', templateId: BUILT_IN_TEMPLATES[0].id, chapterPages: true });
     for (const t of BUILT_IN_TEMPLATES) expect(paginate(j, t).pages.length % 2).toBe(0);
+  });
+});
+
+describe('a journal of trips', () => {
+  const book: TripBook = { id: 'b1', title: 'Ethiopia 2026', templateId: BUILT_IN_TEMPLATES[0].id, tripIds: [a.id, b.id, 'gone'], order: 'date', chapterPages: true, createdAt: '2026-01-01', updatedAt: '2026-01-01' };
+  it('is built from the trips it points at, with the same ids every time', () => {
+    const x = bookOfTrips(book, [a, b]);
+    const y = bookOfTrips(book, [a, b]);
+    expect(x.id).toBe('b1');
+    expect(x.entries.map((e) => e.id)).toEqual(y.entries.map((e) => e.id));
+    expect(x.entries.map((e) => e.title)).toEqual(['Wenchi', 'Crater lake', 'Monastery', 'Danakil', 'Dallol']);
+  });
+  it('follows your order when you set one, and shows a trip edit right away', () => {
+    const edited = { ...a, entries: [...a.entries, createEntry(undefined, { title: 'Salt caravan' })] };
+    const x = bookOfTrips({ ...book, order: 'custom', chapterPages: false }, [edited, b]);
+    expect(x.entries.map((e) => e.title)).toEqual(['Dallol', 'Salt caravan', 'Crater lake', 'Monastery']);
   });
 });

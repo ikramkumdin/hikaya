@@ -5,14 +5,23 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { PAGE_SIZES, allPhotos, paginate, renderFlipbookHtml, renderPaginatedBook } from '@tj/core';
 import { exportBundle, photoUrls } from '@/lib/db';
-import { downloadBlob, safeFileName, useJournal, usePhotoSrc, useTemplates } from '@/lib/hooks';
+import { downloadBlob, safeFileName, useJournal, usePhotoSrc, useTemplates, useTripBook } from '@/lib/hooks';
 import { BookFrame, printBook } from '@/components/BookFrame';
 import { TemplatePicker } from '@/components/TemplateControls';
 
 export default function BookScreen() {
   use(browser('The journal is stored in this browser.'));
-  const id = useSearchParams().get('id');
-  const { journal, update } = useJournal(id);
+  const params = useSearchParams();
+  // ?id= one trip · ?book= a journal (several trips in one book)
+  const bookId = params.get('book');
+  const single = useJournal(bookId ? null : params.get('id'));
+  const multi = useTripBook(bookId);
+  const journal = bookId ? multi.journal : single.journal;
+  const update = (f: (j: NonNullable<typeof journal>) => NonNullable<typeof journal>) => {
+    if (!journal) return;
+    if (bookId) multi.save({ templateId: f(journal).templateId });
+    else single.update(f);
+  };
   const templates = useTemplates();
   const photoSrc = usePhotoSrc(journal);
   const [printing, setPrinting] = useState(false);
@@ -26,7 +35,7 @@ export default function BookScreen() {
   }, [journal, template, book, photoSrc, view]);
 
   if (journal === undefined) return <div className="wrap muted">Opening…</div>;
-  if (!journal || !template || !book) return <div className="wrap">Journal not found. <Link href="/">Back to the library</Link></div>;
+  if (!journal || !template || !book) return <div className="wrap">{bookId ? 'Journal' : 'Trip'} not found. <Link href={bookId ? '/journals' : '/'}>Back</Link></div>;
 
   const empty = journal.entries.filter((e) => !e.text.trim() && !e.photos.length).length;
   const ownId = `t_${journal.id}`;
@@ -42,8 +51,10 @@ export default function BookScreen() {
   return (
     <div className="book-screen">
       <aside className="side">
-        <Link href={`/journal?id=${journal.id}`} className="btn small ghost">← Back to writing</Link>
-        <div className="eyebrow" style={{ marginTop: 18 }}>{journal.destination || 'Your book'}</div>
+        {bookId
+          ? <Link href="/journals" className="btn small ghost">← Your journals</Link>
+          : <Link href={`/journal?id=${journal.id}`} className="btn small ghost">← Back to writing</Link>}
+        <div className="eyebrow" style={{ marginTop: 18 }}>{bookId ? `Journal · ${multi.trips.length} trips` : journal.destination || 'Your book'}</div>
         <h2 className="h2" style={{ margin: '6px 0 4px' }}>{journal.title}</h2>
         <p className="tiny" style={{ marginTop: 0 }}>{book.pages.length} pages · {PAGE_SIZES[template.pageSize].label}</p>
 
@@ -53,17 +64,30 @@ export default function BookScreen() {
         <p className="small muted" style={{ lineHeight: 1.55 }}>
           The print window opens. Choose <b>Save as PDF</b>: paper size and margins come from the template. If colours are missing, turn on <b>Background graphics</b>.
         </p>
+        {bookId && (
+          <>
+            <span className="label">Trips in this journal</span>
+            <ol className="book-trips">
+              {multi.trips.map((t) => <li key={t.id}><Link href={`/journal?id=${t.id}`}>{t.title || 'Untitled trip'}</Link></li>)}
+            </ol>
+            <Link className="btn small" href={`/journals/edit?id=${bookId}`}>Add or remove trips</Link>
+          </>
+        )}
         {empty > 0 && <p className="small" style={{ color: 'var(--terracotta)' }}>{empty} memor{empty === 1 ? 'y is' : 'ies are'} still empty.</p>}
 
         <span className="label">Design</span>
         <TemplatePicker templates={templates.all.filter((t) => t.builtIn || t.id === ownId)} value={journal.templateId} onPick={(tid) => update((j) => ({ ...j, templateId: tid }))} />
         <p className="small muted">Fine-tune fonts, colours and layouts in the editor&apos;s <i>Design</i> tab.</p>
 
-        <span className="label">Move to another device</span>
-        <button className="btn small" onClick={async () => downloadBlob(await exportBundle(journal, templates.custom), `${safeFileName(journal.title)}.journal.json`)}>
-          Download .journal file
-        </button>
-        <p className="small muted">Open it in the phone app (or another browser) with <i>Import</i>. Photos and your design come along.</p>
+        {!bookId && (
+          <>
+            <span className="label">Move to another device</span>
+            <button className="btn small" onClick={async () => downloadBlob(await exportBundle(journal, templates.custom), `${safeFileName(journal.title)}.journal.json`)}>
+              Download .journal file
+            </button>
+            <p className="small muted">Open it in the phone app (or another browser) with <i>Import</i>. Photos and your design come along.</p>
+          </>
+        )}
       </aside>
       <div className="viewer">
         <div className="book-bar">

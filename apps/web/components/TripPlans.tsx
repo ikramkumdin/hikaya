@@ -127,7 +127,7 @@ export function PlanDialog({ j, close, done }: { j: Journal; close: () => void; 
         <p className="small muted" style={{ margin: 0 }}>
           {user
             ? 'This trip goes on your wishlist, shared with MIZAN and Lifolio. In MIZAN, tap "Save for this" to start a travel goal.'
-            : 'Sign in to put this trip on your wishlist in MIZAN and Lifolio. For now the budget is kept with the journal.'}
+            : 'Sign in to put this trip on your wishlist in MIZAN and Lifolio. For now the budget is kept with the trip.'}
         </p>
         <div className="grid2">
           <div><span className="label">How much will it cost?</span><input className="input" inputMode="decimal" autoFocus value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="e.g. 45000" /></div>

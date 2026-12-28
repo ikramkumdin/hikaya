@@ -3,8 +3,8 @@ import { use, useEffect, useRef, useState } from 'react';
 import { browser } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { BUILT_IN_TEMPLATES, SAMPLE_JOURNAL, formatRange, isDemoJournal, uid, type Journal, type PhotoRef } from '@tj/core';
-import { deleteJournal, importFile, listJournals, photoUrl, saveJournal, type ImportChoice, type ImportClash } from '@/lib/db';
+import { BUILT_IN_TEMPLATES, SAMPLE_JOURNAL, bookOfTrips, type TripBook, formatRange, isDemoJournal, uid, type Journal, type PhotoRef } from '@tj/core';
+import { deleteJournal, importFile, listBooks, listJournals, photoUrl, saveJournal, type ImportChoice, type ImportClash } from '@/lib/db';
 import { ImportDialog } from '@/components/ImportDialog';
 import { useTemplates } from '@/lib/hooks';
 import { useSettings } from '@/lib/settings';
@@ -44,7 +44,8 @@ export default function Home() {
   const [covers, setCovers] = useState<Record<string, Record<string, string>>>({});
   const fileRef = useRef<HTMLInputElement>(null);
   const [ask, setAsk] = useState<{ clashes: ImportClash[]; resolve: (c: ImportChoice) => void } | null>(null);
-  const reload = () => listJournals().then(setJournals);
+  const [books, setBooks] = useState<TripBook[]>([]);
+  const reload = () => { listJournals().then(setJournals); listBooks().then(setBooks); };
   const cloud = useCloud();
   useEffect(() => {
     reload();
@@ -131,7 +132,7 @@ export default function Home() {
             <div className="eyebrow">{greeting()}{name ? `, ${name}` : ''}</div>
             <p className="lead" style={{ marginTop: 10 }}>Capture the little moments: write about each day, add your photos, choose a book design and keep it as a beautiful PDF.</p>
             <div className="row" style={{ marginTop: 26 }}>
-              <Link className="btn primary lg" href="/new">Create your first journal</Link>
+              <Link className="btn primary lg" href="/new">Create your first trip</Link>
               <button className="btn lg" onClick={demo}>Open the demo</button>
               <button className="btn ghost" onClick={() => fileRef.current?.click()}>Import</button>
               {cloud.available && !cloud.user && <button className="btn ghost" onClick={() => signIn()}>Sign in with Google</button>}
@@ -151,11 +152,11 @@ export default function Home() {
       <header className="lib-head">
         <div style={{ flex: 1, minWidth: 280 }}>
           <div className="eyebrow">{greeting()}{name ? `, ${name}` : ''}</div>
-          <h1 className="display">Your journeys</h1>
+          <h1 className="display">Your trips</h1>
           <p className="lead">Every journey has a story. Capture the little moments.</p>
         </div>
         <div className="row">
-          <Link className="btn primary lg" href="/new">＋ Create journal</Link>
+          <Link className="btn primary lg" href="/new">＋ New trip</Link>
           {importInput}
         </div>
       </header>
@@ -169,7 +170,7 @@ export default function Home() {
               <CoverThumb journal={recent} template={templates.find(recent.templateId)} photoSrc={covers[recent.id] ?? {}} />
               <div>
                 <div className="eyebrow">Continue where you left off · {ago(recent.updatedAt)}{isDemoJournal(recent) && <span className="demo-badge">Demo</span>}</div>
-                <h2 className="h2" style={{ margin: '10px 0 8px' }}>{recent.title || 'Untitled journal'}</h2>
+                <h2 className="h2" style={{ margin: '10px 0 8px' }}>{recent.title || 'Untitled trip'}</h2>
                 <div className="tiny">{[recent.destination, formatRange(recent.startDate, recent.endDate)].filter(Boolean).join('  ·  ')}</div>
                 <p className="muted" style={{ margin: '16px 0 22px', lineHeight: 1.6 }}>
                   {recent.entries.length
@@ -184,16 +185,40 @@ export default function Home() {
             </Link>
           )}
 
+          {(books.length > 0 || journals.filter((j) => !j.plan && !isDemoJournal(j)).length > 1) && (
+            <section className="home-books">
+              <div className="row" style={{ alignItems: 'baseline', marginBottom: 14 }}>
+                <h2 className="h2">Journals</h2>
+                <span className="tiny">several trips in one book</span>
+                <span className="spacer" />
+                <Link className="btn ghost small" href="/journals">See all</Link>
+              </div>
+              <div className="book-row">
+                {books.map((b) => {
+                  const j = bookOfTrips(b, journals);
+                  return (
+                    <Link key={b.id} href={`/book?book=${b.id}`} className="book-chip">
+                      <CoverThumb journal={j} template={templates.find(b.templateId)} photoSrc={b.tripIds.reduce((a, id) => ({ ...a, ...(covers[id] ?? {}) }), {})} />
+                      <b>{b.title}</b>
+                      <small>{b.tripIds.filter((id) => journals.some((t) => t.id === id)).length} trips</small>
+                    </Link>
+                  );
+                })}
+                <Link href="/journals/edit" className="book-chip new"><span>＋</span><b>New journal</b><small>e.g. a whole year</small></Link>
+              </div>
+            </section>
+          )}
+
           <TripPlans journals={journals} covers={covers} find={templates.find} onChange={reload} />
 
           <div className="row" style={{ marginBottom: 22, alignItems: 'baseline' }}>
-            <h2 className="h2">All journeys</h2>
+            <h2 className="h2">All trips</h2>
             <span className="tiny">{journals.length}</span>
             <span className="spacer" />
-            {journals.filter((j) => !j.plan).length >= 2 && <Link className="btn ghost small" href="/combine">⧉ Combine into one book</Link>}
+            {journals.filter((j) => !j.plan).length >= 2 && <Link className="btn ghost small" href="/journals/edit">📔 Put trips in a journal</Link>}
           </div>
           <div className="masonry">
-            <Link href="/new" className="new-card"><span>＋</span><span>New journey</span></Link>
+            <Link href="/new" className="new-card"><span>＋</span><span>New trip</span></Link>
             {journals.map((j) => (
               <div key={j.id}>
                 <Link href={`/journal?id=${j.id}`} className="jcard">
@@ -202,8 +227,8 @@ export default function Home() {
                 <div className="jcard">
                   <div className="meta">
                     <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
-                      <Link href={`/journal?id=${j.id}`} className="h3" style={{ textDecoration: 'none', flex: 1 }}>{j.title || 'Untitled journal'}{isDemoJournal(j) && <span className="demo-badge">Demo</span>}{j.plan && <span className="demo-badge plan-badge">Planned</span>}</Link>
-                      <button className="icon-btn" title="Delete journal" onClick={() => remove(j)}>✕</button>
+                      <Link href={`/journal?id=${j.id}`} className="h3" style={{ textDecoration: 'none', flex: 1 }}>{j.title || 'Untitled trip'}{isDemoJournal(j) && <span className="demo-badge">Demo</span>}{j.plan && <span className="demo-badge plan-badge">Planned</span>}</Link>
+                      <button className="icon-btn" title="Delete trip" onClick={() => remove(j)}>✕</button>
                     </div>
                     <span className="tiny">{[j.destination, formatRange(j.startDate, j.endDate)].filter(Boolean).join(' · ') || `${j.entries.length} entries`}</span>
                     {cloud.user && !j.plan && !isDemoJournal(j) && (j.wishId
@@ -215,7 +240,7 @@ export default function Home() {
             ))}
           </div>
           <p className="small muted" style={{ marginTop: 10 }}>
-            Want to see how it works? <button className="btn ghost small" onClick={demo}>Add the demo journal</button>
+            Want to see how it works? <button className="btn ghost small" onClick={demo}>Add the demo trip</button>
           </p>
         </>
       )}
