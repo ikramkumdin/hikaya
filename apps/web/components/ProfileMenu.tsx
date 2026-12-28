@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { saveSettings, useSettings } from '@/lib/settings';
-import { hasFirebase, signIn, signOut, useCloud } from '@/lib/cloud';
+import { signIn, signOut, useCloud } from '@/lib/cloud';
 
 export function ProfileMenu() {
   const { name } = useSettings();
@@ -28,7 +28,7 @@ export function ProfileMenu() {
         <div className="profile-pop">
           <span className="label" style={{ marginTop: 0 }}>Your name</span>
           <input className="input" aria-label="Your name" value={name} placeholder="Shown as the author" onChange={(e) => saveSettings({ name: e.target.value })} />
-          {hasFirebase ? (
+          {cloud.available ? (
             <div className="account">
               <span className="label">Your account</span>
               {cloud.user ? (
@@ -50,7 +50,8 @@ export function ProfileMenu() {
             </div>
           ) : (
             <p className="small muted" style={{ margin: '10px 0 12px', lineHeight: 1.5 }}>
-              Journals and photos are saved on this device only. Use <i>Back up all</i> in your library now and then, and <i>Import</i> to restore.
+              {cloud.ready ? 'Journals and photos are saved on this device only. Use Back up all in your library now and then, and Import to restore.' : 'Connecting to your account…'}
+              {cloud.ready && cloud.why && <><br /><span className="tiny">Sign-in isn&apos;t available: {cloud.why}.</span></>}
             </p>
           )}
           <Link className="btn small" href="/templates" onClick={() => setOpen(false)}>Book designs</Link>

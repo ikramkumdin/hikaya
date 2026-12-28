@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { formatRange, type BookTemplate, type Journal } from '@tj/core';
 import { photoUrl, saveJournal } from '@/lib/db';
-import { getTripWish, hasFirebase, saveTripWish, setTripWishStatus, signIn, useCloud, type TripWish } from '@/lib/cloud';
+import { getTripWish, saveTripWish, setTripWishStatus, signIn, useCloud, type TripWish } from '@/lib/cloud';
 import { CoverThumb } from '@/components/CoverThumb';
 
 export const CURRENCIES = ['ETB', 'USD', 'EUR', 'GBP', 'SAR', 'AED'];
@@ -37,7 +37,7 @@ export function TripPlans({ journals, covers, find, onChange }: { journals: Jour
 }
 
 function TripCard({ j, cover, template, onChange }: { j: Journal; cover: Record<string, string>; template: BookTemplate; onChange: () => void }) {
-  const { user } = useCloud();
+  const { user, available } = useCloud();
   const [wish, setWish] = useState<TripWish | undefined>();
   const [edit, setEdit] = useState(false);
   const wishId = j.plan?.wishId;
@@ -67,10 +67,10 @@ function TripCard({ j, cover, template, onChange }: { j: Journal; cover: Record<
           </p>
         ) : null}
         <div className="trip-btns">
-          {hasFirebase && !user && <button className="btn small" onClick={signIn}>Sign in to save for it</button>}
+          {available && !user && <button className="btn small" onClick={signIn}>Sign in to save for it</button>}
           {user && !wishId && <button className="btn small primary" onClick={() => setEdit(true)}>💰 Save for this trip</button>}
           {user && wishId && <button className="btn small ghost" onClick={() => setEdit(true)}>Edit budget</button>}
-          {!hasFirebase && <button className="btn small ghost" onClick={() => setEdit(true)}>Budget</button>}
+          {!available && <button className="btn small ghost" onClick={() => setEdit(true)}>Budget</button>}
           <button className="btn small ghost" onClick={went}>We went ✓</button>
         </div>
       </div>

@@ -13,7 +13,7 @@ import { demoPhotoSrc } from '@/lib/demo';
 import { CoverThumb } from '@/components/CoverThumb';
 import { Spread } from '@/components/Spread';
 import { TripPlans } from '@/components/TripPlans';
-import { useCloud } from '@/lib/cloud';
+import { signIn, useCloud } from '@/lib/cloud';
 
 const SAMPLE_SRC = demoPhotoSrc();
 
@@ -140,6 +140,7 @@ export default function Home() {
               <Link className="btn primary lg" href="/new">Create your first journal</Link>
               <button className="btn lg" onClick={demo}>Open the demo</button>
               <button className="btn ghost" onClick={() => fileRef.current?.click()}>Import</button>
+              {cloud.available && !cloud.user && <button className="btn ghost" onClick={() => signIn()}>Sign in with Google</button>}
               {importInput}
             </div>
           </div>
@@ -173,9 +174,12 @@ export default function Home() {
             <p className="small muted">
               {cloud.user
                 ? `Signed in as ${cloud.user.email}: your journals and photos sync to your account. A backup file is still a good extra copy.`
-                : <>{lastSaved ? `Backup file created ${ago(lastSaved)}. ` : 'No backup yet. '}One file holds every journal and photo. Save it to Google Drive (on iPhone: Share → Drive), and use Import to restore it.</>}
+                : cloud.available
+                  ? 'Sign in with Google (the same account as MIZAN and Lifolio) to keep every journal and photo in your account and open them on any device.'
+                  : <>{lastSaved ? `Backup file created ${ago(lastSaved)}. ` : 'No backup yet. '}One file holds every journal and photo. Save it to Google Drive (on iPhone: Share → Drive), and use Import to restore it.</>}
             </p>
           </div>
+          {cloud.available && !cloud.user && <button className="btn primary" onClick={() => signIn()}>Sign in with Google</button>}
           <button className="btn accent" onClick={backup} disabled={backing}>{backing ? 'Preparing…' : 'Back up all'}</button>
         </section>
       )}

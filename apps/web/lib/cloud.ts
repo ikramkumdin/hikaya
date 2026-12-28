@@ -8,16 +8,19 @@ import { useSyncExternalStore } from 'react';
 import { collection, deleteDoc, doc, getDoc, onSnapshot, setDoc, type Unsubscribe } from 'firebase/firestore';
 import { onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut as fbSignOut, type User } from 'firebase/auth';
 import { isBuiltInPhoto, type BookTemplate, type Journal } from '@tj/core';
-import { auth, fs, google, hasFirebase } from './firebase';
+import { google, loadFirebase, why, type Fb } from './firebase';
+import type { Auth } from 'firebase/auth';
+import type { Firestore } from 'firebase/firestore';
 import { announce, getJournal, getPhotoBlob, listCustomTemplates, listJournals, putJournalHere, putTemplateHere, deleteTemplateHere, removeJournalHere, sync } from './db';
 
 type Tomb = { id: string; deleted: true; updatedAt: string };
-type State = { ready: boolean; user: User | null; syncing: number; error?: string; lastSync?: string };
-let state: State = { ready: !hasFirebase, user: null, syncing: 0 };
+/** available: this site is connected to Firebase, so you can sign in */
+type State = { ready: boolean; available: boolean; user: User | null; syncing: number; error?: string; lastSync?: string; why?: string };
+let state: State = { ready: false, available: false, user: null, syncing: 0 };
+let auth: Auth | undefined, fs: Firestore | undefined;
 const subs = new Set<() => void>();
 const set = (p: Partial<State>) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
 export const useCloud = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => state, () => state);
-export { hasFirebase };
 
 let me: string | null = null;
 let offs: Unsubscribe[] = [];
@@ -30,11 +33,16 @@ const clean = <T,>(o: T): T => JSON.parse(JSON.stringify(o)) as T;
 /* ── signing in ── */
 let started = false;
 export function initCloud() {
-  if (started || !hasFirebase || !auth) return;
+  if (started) return;
   started = true;
-  onAuthStateChanged(auth, (u) => {
-    set({ user: u, ready: true, error: undefined });
-    if (u) start(u.uid); else stop();
+  loadFirebase().then((fb: Fb | undefined) => {
+    if (!fb) return set({ ready: true, available: false, why });
+    ({ auth, fs } = fb);
+    set({ available: true });
+    onAuthStateChanged(fb.auth, (u) => {
+      set({ user: u, ready: true, error: undefined });
+      if (u) start(u.uid); else stop();
+    });
   });
 }
 const standalone = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
