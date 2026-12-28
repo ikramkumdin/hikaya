@@ -3,7 +3,7 @@ import { use, useEffect, useMemo, useState } from 'react';
 import { browser } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { formatRange, isDemoJournal, uid, type Journal, type TripBook } from '@tj/core';
-import { deleteBook, getBook, listJournals, photoUrl, saveBook } from '@/lib/db';
+import { deleteBook, getBook, listJournals, photoUrl, saveBook, saveJournal } from '@/lib/db';
 import { useTemplates } from '@/lib/hooks';
 import { useSettings } from '@/lib/settings';
 import { CoverThumb } from '@/components/CoverThumb';
@@ -28,6 +28,7 @@ export default function JournalBuilder() {
   const [chapters, setChapters] = useState(true);
   const [order, setOrder] = useState<TripBook['order']>('date');
   const [busy, setBusy] = useState(false);
+  const [onlyHere, setOnlyHere] = useState(false);
 
   useEffect(() => {
     listJournals().then(async (js) => {
@@ -74,6 +75,8 @@ export default function JournalBuilder() {
       updatedAt: now,
     };
     await saveBook(b);
+    // keep these trips out of the list of trips: they show only inside the journal
+    if (onlyHere) for (const t of chosen) if (!t.hidden) await saveJournal({ ...t, hidden: true, updatedAt: now });
     router.push(`/book?book=${b.id}`);
   }
   async function remove() {
@@ -128,6 +131,10 @@ export default function JournalBuilder() {
         <label className="plan-toggle" style={{ marginTop: 10 }}>
           <input type="checkbox" checked={chapters} onChange={(e) => setChapters(e.target.checked)} />
           <span><b>A title page for each trip</b><small>Its cover photo, name, place and dates before its memories.</small></span>
+        </label>
+        <label className="plan-toggle" style={{ marginTop: 10 }}>
+          <input type="checkbox" checked={onlyHere} onChange={(e) => setOnlyHere(e.target.checked)} />
+          <span><b>Show these trips only in this journal</b><small>They leave the Trips page but stay in the journal (and on the map). Turn it back from a trip&apos;s ⋮ menu.</small></span>
         </label>
         <div className="row" style={{ marginTop: 18, alignItems: 'center' }}>
           <span className="small muted">{!chosen.length ? 'Pick the trips for this journal.' : `${chosen.length} trip${chosen.length === 1 ? '' : 's'} · ${memories} memories`}</span>

@@ -108,6 +108,8 @@ export interface Journal {
   plan?: { budget?: number; currency?: string; wishId?: string };
   /** a trip you took, added to Lifolio as a travel experience (its id on the shared wishlist) */
   wishId?: string;
+  /** shown only inside its journal(s), not in the list of trips */
+  hidden?: boolean;
   createdAt: string;
   updatedAt: string;
 }

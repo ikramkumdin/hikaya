@@ -48,6 +48,7 @@ export default function Home() {
   const [ask, setAsk] = useState<{ clashes: ImportClash[]; resolve: (c: ImportChoice) => void } | null>(null);
   const [books, setBooks] = useState<TripBook[]>([]);
   const [dlg, setDlg] = useState<{ kind: 'details' | 'journal' | 'split'; trip: Journal } | null>(null);
+  const [showHidden, setShowHidden] = useState(false);
   const reload = () => { listJournals().then(setJournals); listBooks().then(setBooks); };
   const cloud = useCloud();
   useEffect(() => {
@@ -112,12 +113,14 @@ export default function Home() {
   }
 
   async function remove(j: Journal) {
-    if (!confirm(`Delete "${j.title}"? This removes it and its photos from this device and can't be undone.`)) return;
+    const inBooks = books.filter((b) => b.tripIds.includes(j.id));
+    if (inBooks.length && !confirm(`"${j.title}" is in your journal${inBooks.length > 1 ? 's' : ''} ${inBooks.map((b) => `"${b.title}"`).join(', ')}. Deleting the trip removes it from ${inBooks.length > 1 ? 'them' : 'it'} too.\n\nTo keep it only in the journal, cancel and choose "Show only in its journal" from the ⋮ menu.\n\nDelete it anyway?`)) return;
+    if (!inBooks.length && !confirm(`Delete "${j.title}"? This removes it and its photos from this device and can't be undone.`)) return;
     await deleteJournal(j);
     reload();
   }
 
-  const recent = journals?.[0];
+  const recent = journals?.find((j) => !j.hidden);
   const importInput = (
     <>
       <input ref={fileRef} type="file" accept=".json,.journal,application/json" hidden onChange={(e) => { onImport(e.target.files?.[0]); e.target.value = ''; }} />
@@ -156,6 +159,9 @@ export default function Home() {
     return new Set(j.entries.map((e) => e.date).filter(Boolean)).size || 0;
   };
   const taken = journals?.filter((j) => !j.plan) ?? [];
+  const hiddenCount = journals?.filter((j) => j.hidden).length ?? 0;
+  const shown = journals?.filter((j) => showHidden || !j.hidden) ?? [];
+  const toggleHidden = async (j: Journal, hidden: boolean) => { await saveJournal({ ...j, hidden: hidden || undefined, updatedAt: new Date().toISOString() }); reload(); };
 
   return (
     <div className="scene scene-lib">
@@ -243,7 +249,7 @@ export default function Home() {
                 <b>New trip</b>
                 <small>Start a new adventure</small>
               </Link>
-              {journals.map((j) => {
+              {shown.map((j) => {
                 const url = coverUrl(j);
                 const d = days(j);
                 return (
@@ -254,7 +260,7 @@ export default function Home() {
                         ? <img src={url} alt="" loading="lazy" />
                         : <span className="tt-book"><CoverThumb journal={j} template={templates.find(j.templateId)} photoSrc={covers[j.id] ?? {}} /></span>}
                     </Link>
-                    <span className="tt-title">{j.title || 'Untitled trip'}{isDemoJournal(j) && <span className="demo-badge">Demo</span>}{j.plan && <span className="demo-badge plan-badge">Planned</span>}</span>
+                    <span className="tt-title">{j.title || 'Untitled trip'}{isDemoJournal(j) && <span className="demo-badge">Demo</span>}{j.plan && <span className="demo-badge plan-badge">Planned</span>}{j.hidden && <span className="demo-badge">In journal only</span>}</span>
                     <span className="tt-chip">
                       {d > 0 ? <><Ic n="calendar" size={13} /> {d} {d === 1 ? 'day' : 'days'}{j.destination ? <> · {j.destination}</> : null}</> : <><Ic n="pin" size={13} /> {j.destination || `${j.entries.length} memories`}</>}
                     </span>
@@ -263,6 +269,8 @@ export default function Home() {
                       onJournal={j.plan ? undefined : () => setDlg({ kind: 'journal', trip: j })}
                       onSplit={j.entries.length > 1 && !j.plan ? () => setDlg({ kind: 'split', trip: j }) : undefined}
                       inJournals={books.filter((b) => b.tripIds.includes(j.id)).length}
+                      hidden={!!j.hidden}
+                      onHide={(h) => toggleHidden(j, h)}
                       onBook={() => router.push(`/book?id=${j.id}`)}
                       onDelete={() => remove(j)}
                       lifolio={cloud.user && !j.plan && !isDemoJournal(j) ? (j.wishId ? 'done' : () => toLifolio(j)) : undefined}
@@ -272,6 +280,12 @@ export default function Home() {
               })}
             </div>
           </section>
+          {hiddenCount > 0 && (
+            <p className="small muted" style={{ marginTop: 14 }}>
+              {hiddenCount} trip{hiddenCount === 1 ? ' is' : 's are'} shown only in {hiddenCount === 1 ? 'its journal' : 'their journals'}.{' '}
+              <button className="btn ghost small" onClick={() => setShowHidden((v) => !v)}>{showHidden ? 'Hide them' : 'Show them here'}</button>
+            </p>
+          )}
           <p className="small muted" style={{ marginTop: 18 }}>
             Want to see how it works? <button className="btn ghost small" onClick={demo}>Add the demo trip</button>
           </p>
@@ -287,7 +301,7 @@ export default function Home() {
 }
 
 /** The ⋮ menu on a trip card. */
-function TripMenu({ onBook, onDelete, lifolio, onEdit, onJournal, onSplit, inJournals }: { onBook: () => void; onDelete: () => void; lifolio?: 'done' | (() => void); onEdit: () => void; onJournal?: () => void; onSplit?: () => void; inJournals: number }) {
+function TripMenu({ onBook, onDelete, lifolio, onEdit, onJournal, onSplit, inJournals, hidden, onHide }: { onBook: () => void; onDelete: () => void; lifolio?: 'done' | (() => void); onEdit: () => void; onJournal?: () => void; onSplit?: () => void; inJournals: number; hidden: boolean; onHide: (h: boolean) => void }) {
   const [at, setAt] = useState<{ top: number; left: number } | null>(null);
   const open = !!at;
   const setOpen = (v: boolean) => { if (!v) setAt(null); };
@@ -313,6 +327,7 @@ function TripMenu({ onBook, onDelete, lifolio, onEdit, onJournal, onSplit, inJou
         <div className="tt-pop" role="menu" ref={pop} style={{ position: 'fixed', top: at.top, left: at.left, right: 'auto' }}>
           <button role="menuitem" onClick={() => { setOpen(false); onEdit(); }}><Ic n="pen" size={15} /> Edit details</button>
           {onJournal && <button role="menuitem" onClick={() => { setOpen(false); onJournal(); }}><Ic n="book" size={15} /> {inJournals ? `In ${inJournals} journal${inJournals > 1 ? 's' : ''}: change…` : 'Add to a journal…'}</button>}
+          {inJournals > 0 && <button role="menuitem" onClick={() => { setOpen(false); onHide(!hidden); }}><Ic n="eye" size={15} /> {hidden ? 'Show in Trips again' : 'Show only in its journal'}</button>}
           {onSplit && <button role="menuitem" onClick={() => { setOpen(false); onSplit(); }}><Ic n="star" size={15} /> Turn into a journal…</button>}
           <button role="menuitem" onClick={() => { setOpen(false); onBook(); }}><Ic n="book" size={15} /> Open as a book</button>
           {lifolio === 'done' && <span className="tt-done"><Ic n="check" size={15} /> In Lifolio</span>}
