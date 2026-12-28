@@ -17,9 +17,21 @@ export function TripPlans({ journals, covers, find, onChange }: { journals: Jour
   const plans = journals.filter((j) => j.plan).sort((a, b) => (a.startDate ?? '9').localeCompare(b.startDate ?? '9'));
   if (!plans.length)
     return (
-      <p className="small muted plan-hint">
-        ✈️ Dreaming of a trip? <Link href="/new?plan=1" className="link">Plan it here</Link> and save for it in MIZAN.
-      </p>
+      <Link href="/new?plan=1" className="next-trip">
+        <span className="next-trip-art" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="34" height="34" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M8 44c10-2 18-8 24-16s14-14 24-16" strokeDasharray="2 5" />
+            <path d="M44 10l12 2-6 10" />
+            <circle cx="12" cy="46" r="3.5" fill="currentColor" stroke="none" />
+          </svg>
+        </span>
+        <span className="next-trip-copy">
+          <span className="eyebrow">Your next journey</span>
+          <b>Start the story before you leave</b>
+          <small>Set the dates and a budget now. Saving for it happens in MIZAN.</small>
+        </span>
+        <span className="btn small primary next-trip-btn">Plan a trip</span>
+      </Link>
     );
   return (
     <section className="trips">
