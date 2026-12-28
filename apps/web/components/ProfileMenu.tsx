@@ -73,44 +73,42 @@ export function ProfileMenu() {
         <div className="profile-pop">
           <span className="label" style={{ marginTop: 0 }}>Your name</span>
           <input className="input" aria-label="Your name" value={name} placeholder="Shown as the author" onChange={(e) => saveSettings({ name: e.target.value })} />
-          {cloud.available ? (
-            <div className="account">
-              <span className="label">Your account</span>
-              {cloud.user ? (
-                <>
-                  <p className="small" style={{ margin: '0 0 6px', lineHeight: 1.5 }}>
-                    Signed in as <b>{cloud.user.email}</b>.<br />
-                    {cloud.error ? <span style={{ color: 'var(--danger)' }}>Sync problem: {cloud.error}</span> : cloud.syncing ? 'Syncing…' : '✓ Your journals and photos are saved in your account.'}
-                  </p>
-                  <button className="btn small ghost" onClick={() => signOut()}>Sign out</button>
-                </>
-              ) : (
-                <>
-                  <p className="small muted" style={{ margin: '0 0 8px', lineHeight: 1.5 }}>
-                    Sign in to keep your journals and photos in your account (the same one as MIZAN and Lifolio) and open them on any device.
-                  </p>
-                  <button className="btn small primary" onClick={() => signIn()}>Sign in with Google</button>
-                </>
-              )}
+          <div className={`account ${due && !cloud.user ? 'due' : ''}`}>
+            <span className="label">Account</span>
+            {cloud.user ? (
+              <>
+                <p className="small" style={{ margin: '0 0 6px', lineHeight: 1.5 }}>
+                  Signed in as <b>{cloud.user.email}</b>.<br />
+                  {cloud.error ? <span style={{ color: 'var(--danger)' }}>Sync problem: {cloud.error}</span> : cloud.syncing ? 'Syncing…' : '✓ Journals and photos are saved in your account.'}
+                </p>
+                <button className="btn small ghost" onClick={() => signOut()}>Sign out</button>
+              </>
+            ) : cloud.available ? (
+              <>
+                <p className="small muted" style={{ margin: '0 0 8px', lineHeight: 1.5 }}>
+                  Sign in to keep your journals and photos in your account (the same one as MIZAN and Lifolio) and open them on any device.
+                </p>
+                <button className="btn small primary" onClick={() => signIn()}>Sign in with Google</button>
+              </>
+            ) : (
+              <p className="small muted" style={{ margin: 0, lineHeight: 1.5 }}>
+                {cloud.ready ? 'Journals and photos are saved on this device only.' : 'Connecting to your account…'}
+                {cloud.ready && cloud.why && <><br /><span className="tiny">Sign-in isn&apos;t available: {cloud.why}.</span></>}
+              </p>
+            )}
+            <div className="account-backup">
+              <b className="small">Backup file</b>
+              <p className="small muted" style={{ margin: '2px 0 8px', lineHeight: 1.5 }}>
+                {due && !cloud.user ? <b style={{ color: '#8E3F18' }}>Time for a backup. </b> : null}
+                {last ? `Last one: ${new Date(last).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}. ` : 'None yet. '}
+                {cloud.user ? 'An extra copy of every journal and photo, to keep in Google Drive.' : 'One file holds every journal and photo. Keep it in Google Drive.'}
+              </p>
+              <div className="row" style={{ gap: 6 }}>
+                <button className="btn small accent" onClick={backup} disabled={backing}>{backing ? 'Preparing…' : 'Back up all'}</button>
+                <button className="btn small ghost" onClick={() => file.current?.click()}>Restore / import</button>
+              </div>
+              <input ref={file} type="file" accept=".json,.journal,application/json" hidden onChange={(e) => { restore(e.target.files?.[0]); e.target.value = ''; }} />
             </div>
-          ) : (
-            <p className="small muted" style={{ margin: '10px 0 0', lineHeight: 1.5 }}>
-              {cloud.ready ? 'Journals and photos are saved on this device only.' : 'Connecting to your account…'}
-              {cloud.ready && cloud.why && <><br /><span className="tiny">Sign-in isn&apos;t available: {cloud.why}.</span></>}
-            </p>
-          )}
-          <div className={`account backup ${due && !cloud.user ? 'due' : ''}`}>
-            <span className="label">Backup</span>
-            <p className="small muted" style={{ margin: '0 0 8px', lineHeight: 1.5 }}>
-              {due && !cloud.user ? <b style={{ color: '#8E3F18' }}>Time for a backup. </b> : null}
-              {last ? `Last backup file: ${new Date(last).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}. ` : 'No backup file yet. '}
-              One file holds every journal and photo. Keep it in Google Drive.
-            </p>
-            <div className="row" style={{ gap: 6 }}>
-              <button className="btn small accent" onClick={backup} disabled={backing}>{backing ? 'Preparing…' : 'Back up all'}</button>
-              <button className="btn small ghost" onClick={() => file.current?.click()}>Restore / import</button>
-            </div>
-            <input ref={file} type="file" accept=".json,.journal,application/json" hidden onChange={(e) => { restore(e.target.files?.[0]); e.target.value = ''; }} />
           </div>
           <Link className="btn small" href="/templates" onClick={() => setOpen(false)}>Book designs</Link>
         </div>

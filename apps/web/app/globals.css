@@ -384,7 +384,8 @@ input[type=range] { accent-color: var(--forest); width: 100%; }
 .sync-dot.busy { background: var(--sun); }
 .sync-dot.err { background: var(--danger); }
 .sync-dot.due { background: var(--sun); }
-.account.backup.due { border-color: #E4B48F; background: #FDF3EA; }
+.account.due { border-color: #E4B48F; background: #FDF3EA; }
+.account-backup { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .profile-pop { max-height: calc(100vh - 80px); overflow: auto; }
 .account { margin: 12px 0; padding: 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
 .account .label { margin-top: 0; }
