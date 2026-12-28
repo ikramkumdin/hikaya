@@ -152,16 +152,27 @@ export function SplitTripDialog({ trip, close }: { trip: Journal; close: () => v
   const starts = [0, ...breaks].sort((a, b) => a - b);
   const preview = useMemo(() => splitTrip(trip, breaks), [trip, breaks]);
   const toggle = (i: number) => setBreaks((b) => (b.includes(i) ? b.filter((x) => x !== i) : [...b, i].sort((x, y) => x - y)));
+  const [step, setStep] = useState('');
   async function make() {
     if (starts.length < 2) return;
     setBusy(true);
-    const parts = splitTrip(trip, breaks, starts.map((s) => names[s] ?? ''));
-    for (const p of parts) await saveJournal(p);
-    const now = new Date().toISOString();
-    const book: TripBook = { id: uid('b_'), title: title.trim() || trip.title, subtitle: trip.subtitle, author: trip.author, coverPhoto: trip.coverPhoto, dedication: trip.dedication, templateId: trip.templateId, tripIds: parts.map((p) => p.id), order: 'custom', chapterPages: true, createdAt: now, updatedAt: now };
-    await saveBook(book);
-    if (!keep) await deleteJournal(trip);
-    router.push(`/book?book=${book.id}`);
+    let where = 'saving the new trips';
+    try {
+      const parts = splitTrip(trip, breaks, starts.map((s) => names[s] ?? ''));
+      for (const [k, p] of parts.entries()) { setStep(`Saving trip ${k + 1} of ${parts.length}…`); await saveJournal(p); }
+      where = 'making the journal';
+      setStep('Making the journal…');
+      const now = new Date().toISOString();
+      const book: TripBook = JSON.parse(JSON.stringify({ id: uid('b_'), title: title.trim() || trip.title, subtitle: trip.subtitle, author: trip.author, coverPhoto: trip.coverPhoto, dedication: trip.dedication, templateId: trip.templateId, tripIds: parts.map((p) => p.id), order: 'custom', chapterPages: true, createdAt: now, updatedAt: now }));
+      await saveBook(book);
+      if (!keep) { where = 'removing the old trip'; setStep('Removing the old trip…'); await deleteJournal(trip); }
+      setStep('Opening the journal…');
+      router.push(`/book?book=${book.id}`);
+    } catch (e) {
+      setBusy(false);
+      setStep('');
+      alert(`Something went wrong while ${where}: ${(e as Error).message || e}.\n\nNothing is lost: the new trips that were saved are in your library, and the old trip is still there. Refresh the page and try again, or make the journal from the Journals tab.`);
+    }
   }
   return (
     <Modal title="Turn this trip into a journal" close={close} wide>
@@ -185,7 +196,7 @@ export function SplitTripDialog({ trip, close }: { trip: Journal; close: () => v
       </ol>
       <label className="plan-toggle"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /><span><b>Keep the original trip too</b><small>Off: it&apos;s replaced by the new trips.</small></span></label>
       <div className="modal-actions">
-        <span className="small muted">{starts.length} trip{starts.length === 1 ? '' : 's'}</span>
+        <span className="small muted">{step || `${starts.length} trip${starts.length === 1 ? '' : 's'}`}</span>
         <span className="spacer" />
         <button className="btn ghost" onClick={close}>Cancel</button>
         <button className="btn primary" disabled={starts.length < 2 || busy} onClick={make}>{busy ? 'Making…' : 'Make the journal'}</button>

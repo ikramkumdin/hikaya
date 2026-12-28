@@ -83,21 +83,32 @@ async function toJpegText(blob: Blob): Promise<string> {
   bmp.close();
   throw new Error('photo too big');
 }
-async function uploadPhoto(r: string, blob?: Blob) {
-  if (!me || isBuiltInPhoto(r) || uploaded().has(r)) return;
-  const b = blob ?? (await getPhotoBlob(r));
-  if (!b) return;
-  const data = await toJpegText(b);
-  await setDoc(ref('hikaya_photos', r), { data, at: new Date().toISOString() });
-  markUploaded(r);
+// each photo is uploaded once, one at a time, in the background (several trips can share the same photos)
+const inFlight = new Map<string, Promise<void>>();
+let uploadQueue: Promise<unknown> = Promise.resolve();
+function uploadPhoto(r: string, blob?: Blob): Promise<void> {
+  if (!me || isBuiltInPhoto(r) || uploaded().has(r)) return Promise.resolve();
+  const running = inFlight.get(r);
+  if (running) return running;
+  const job = uploadQueue.then(async () => {
+    if (!me || uploaded().has(r)) return;
+    const b = blob ?? (await getPhotoBlob(r));
+    if (!b) return;
+    const data = await toJpegText(b);
+    await setDoc(ref('hikaya_photos', r), { data, at: new Date().toISOString() });
+    markUploaded(r);
+  }).finally(() => inFlight.delete(r));
+  inFlight.set(r, job);
+  uploadQueue = job.catch(() => undefined);
+  return job;
 }
 const photoRefs = (j: Journal) => [j.coverPhoto, ...j.entries.flatMap((e) => e.photos)].filter(Boolean).map((p) => p!.ref);
 
 async function pushJournal(j: Journal) {
   if (!me || j.demo) return; // the demo journal stays on this device
   await busy((async () => {
-    for (const r of photoRefs(j)) await uploadPhoto(r).catch(report);
     await setDoc(ref('hikaya_journals', j.id), clean(j));
+    for (const r of photoRefs(j)) void uploadPhoto(r).catch(report);
   })().catch(report));
 }
 

@@ -49,6 +49,8 @@ function open(): Promise<IDBDatabase> {
       resolve(req.result);
     };
     req.onerror = () => reject(req.error);
+    // another Hikaya tab still has the old version open: it is asked to let go; if it can't, say so instead of waiting
+    req.onblocked = () => setTimeout(() => reject(new Error('Another Hikaya tab is still open. Close the other Hikaya tabs and refresh this page.')), 4000);
   });
   return dbPromise;
 }
