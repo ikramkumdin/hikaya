@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { ProfileMenu } from '@/components/ProfileMenu';
 import { StorageGuard, TabBar } from '@/components/AppChrome';
+import { CloudSync } from '@/components/CloudSync';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         <main>{children}</main>
         <TabBar />
         <StorageGuard />
+        <CloudSync />
       </body>
     </html>
   );

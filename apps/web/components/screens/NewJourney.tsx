@@ -7,6 +7,9 @@ import { addPhoto, saveJournal } from '@/lib/db';
 import { useTemplates } from '@/lib/hooks';
 import { useSettings } from '@/lib/settings';
 import { CoverThumb } from '@/components/CoverThumb';
+import { CURRENCIES } from '@/components/TripPlans';
+import { saveTripWish, useCloud } from '@/lib/cloud';
+import { photoUrl } from '@/lib/db';
 
 const STEPS = ['Name', 'When & where', 'Cover', 'Design', 'First memory'];
 
@@ -26,6 +29,13 @@ export default function NewJourney() {
   const [templateId, setTemplateId] = useState(BUILT_IN_TEMPLATES[0].id);
   const [firstTitle, setFirstTitle] = useState('');
   const [busy, setBusy] = useState(false);
+  // a trip you're still planning: a budget, and (signed in) a place on the shared wishlist to save for it
+  const [planning, setPlanning] = useState(() => new URLSearchParams(location.search).get('plan') === '1');
+  const [budget, setBudget] = useState('');
+  const [cur, setCur] = useState('ETB');
+  const [toWishlist, setToWishlist] = useState(true);
+  const { user } = useCloud();
+  const isFuture = !!startDate && startDate > today();
   const fileRef = useRef<HTMLInputElement>(null);
 
   // a live draft, so the design step shows *their* cover
@@ -42,6 +52,18 @@ export default function NewJourney() {
     const t = templates.find(templateId);
     const j = createJournal({ title: title.trim(), subtitle, destination, startDate, endDate: endDate || undefined, author: myName || undefined, coverPhoto: cover, templateId });
     if (firstTitle.trim()) j.entries.push(createEntry(t, { title: firstTitle.trim(), date: startDate || today(), location: destination || undefined }));
+    if (planning) {
+      const amount = Number(budget.replace(/[, ]/g, '')) || undefined;
+      j.plan = { budget: amount, currency: cur };
+      if (user && toWishlist) {
+        try {
+          const blob = cover ? await fetch(await photoUrl(cover.ref)).then((r) => r.blob()) : undefined;
+          j.plan.wishId = await saveTripWish(j, amount ?? 0, cur, blob);
+        } catch (e) {
+          alert(`The trip is saved, but it couldn't be added to your wishlist (${(e as Error).message}). Try again from your library.`);
+        }
+      }
+    }
     await saveJournal(j);
     router.push(`/journal?id=${j.id}${j.entries[0] ? `&entry=${j.entries[0].id}` : ''}`);
   }
@@ -84,8 +106,30 @@ export default function NewJourney() {
             <span className="label">Destination</span>
             <input className="big-input" autoFocus value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Ethiopian Highlands" />
             <div className="grid2" style={{ marginTop: 8 }}>
-              <div><span className="label">From</span><input className="input" type="date" value={startDate} onChange={(e) => setStart(e.target.value)} /></div>
+              <div><span className="label">From</span><input className="input" type="date" value={startDate} onChange={(e) => { setStart(e.target.value); if (e.target.value > today()) setPlanning(true); }} /></div>
               <div><span className="label">To</span><input className="input" type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEnd(e.target.value)} /></div>
+            </div>
+            <div className={`plan-box ${planning ? 'on' : ''}`}>
+              <label className="plan-toggle">
+                <input type="checkbox" checked={planning} onChange={(e) => setPlanning(e.target.checked)} />
+                <span><b>✈️ I&apos;m still planning this trip</b><small>{isFuture ? 'It starts in the future.' : 'Add a budget and save for it.'}</small></span>
+              </label>
+              {planning && (
+                <>
+                  <div className="grid2">
+                    <div><span className="label">Budget</span><input className="input" inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="e.g. 45000" /></div>
+                    <div><span className="label">Currency</span><select className="input" value={cur} onChange={(e) => setCur(e.target.value)}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></div>
+                  </div>
+                  {user ? (
+                    <label className="plan-toggle small-toggle">
+                      <input type="checkbox" checked={toWishlist} onChange={(e) => setToWishlist(e.target.checked)} />
+                      <span>Add it to my wishlist, so I can save for it in MIZAN (and see it in Lifolio)</span>
+                    </label>
+                  ) : (
+                    <p className="small muted" style={{ margin: 0 }}>Sign in (top right) to also put it on your wishlist in MIZAN and Lifolio.</p>
+                  )}
+                </>
+              )}
             </div>
           </>
         )}

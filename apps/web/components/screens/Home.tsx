@@ -12,6 +12,8 @@ import { useSettings } from '@/lib/settings';
 import { demoPhotoSrc } from '@/lib/demo';
 import { CoverThumb } from '@/components/CoverThumb';
 import { Spread } from '@/components/Spread';
+import { TripPlans } from '@/components/TripPlans';
+import { useCloud } from '@/lib/cloud';
 
 const SAMPLE_SRC = demoPhotoSrc();
 
@@ -62,8 +64,12 @@ export default function Home() {
 
   const [ask, setAsk] = useState<{ clashes: ImportClash[]; resolve: (c: ImportChoice) => void } | null>(null);
   const reload = () => listJournals().then(setJournals);
+  const cloud = useCloud();
   useEffect(() => {
     reload();
+    // journals that arrive from your account (another device)
+    window.addEventListener('hikaya:changed', reload);
+    return () => window.removeEventListener('hikaya:changed', reload);
   }, []);
   useEffect(() => {
     if (!journals) return;
@@ -161,12 +167,13 @@ export default function Home() {
       </header>
 
       {journals && journals.length > 0 && (
-        <section className={`backup-card ${needsBackup(journals) ? 'due' : ''}`}>
+        <section className={`backup-card ${needsBackup(journals) && !cloud.user ? 'due' : ''}`}>
           <div>
-            <b>{needsBackup(journals) ? 'Time for a backup' : 'Your journals live on this device'}</b>
+            <b>{cloud.user ? 'Saved in your account' : needsBackup(journals) ? 'Time for a backup' : 'Your journals live on this device'}</b>
             <p className="small muted">
-              {lastSaved ? `Backup file created ${ago(lastSaved)}. ` : 'No backup yet. '}
-              One file holds every journal and photo. Save it to Google Drive (on iPhone: Share → Drive), and use Import to restore it.
+              {cloud.user
+                ? `Signed in as ${cloud.user.email}: your journals and photos sync to your account. A backup file is still a good extra copy.`
+                : <>{lastSaved ? `Backup file created ${ago(lastSaved)}. ` : 'No backup yet. '}One file holds every journal and photo. Save it to Google Drive (on iPhone: Share → Drive), and use Import to restore it.</>}
             </p>
           </div>
           <button className="btn accent" onClick={backup} disabled={backing}>{backing ? 'Preparing…' : 'Back up all'}</button>
@@ -197,6 +204,8 @@ export default function Home() {
             </Link>
           )}
 
+          <TripPlans journals={journals} covers={covers} find={templates.find} onChange={reload} />
+
           <div className="row" style={{ marginBottom: 22, alignItems: 'baseline' }}>
             <h2 className="h2">All journeys</h2>
             <span className="tiny">{journals.length}</span>
@@ -211,7 +220,7 @@ export default function Home() {
                 <div className="jcard">
                   <div className="meta">
                     <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
-                      <Link href={`/journal?id=${j.id}`} className="h3" style={{ textDecoration: 'none', flex: 1 }}>{j.title || 'Untitled journal'}{isDemoJournal(j) && <span className="demo-badge">Demo</span>}</Link>
+                      <Link href={`/journal?id=${j.id}`} className="h3" style={{ textDecoration: 'none', flex: 1 }}>{j.title || 'Untitled journal'}{isDemoJournal(j) && <span className="demo-badge">Demo</span>}{j.plan && <span className="demo-badge plan-badge">Planned</span>}</Link>
                       <button className="icon-btn" title="Delete journal" onClick={() => remove(j)}>✕</button>
                     </div>
                     <span className="tiny">{[j.destination, formatRange(j.startDate, j.endDate)].filter(Boolean).join(' · ') || `${j.entries.length} entries`}</span>

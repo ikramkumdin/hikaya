@@ -80,6 +80,8 @@ export interface Journal {
   entries: JournalEntry[];
   /** the sample journal from "Open the demo" */
   demo?: boolean;
+  /** a trip you're still planning (not taken yet): its budget, and its wish in the shared wishlist (MIZAN, Lifolio) */
+  plan?: { budget?: number; currency?: string; wishId?: string };
   createdAt: string;
   updatedAt: string;
 }

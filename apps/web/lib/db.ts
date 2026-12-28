@@ -15,6 +15,18 @@ type Store = 'journals' | 'photos' | 'templates' | 'previews';
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
+/** Set by cloud.ts when you're signed in, so changes also go to your account (and missing photos come from it). */
+export const sync: {
+  journalSaved?: (j: Journal) => void;
+  journalDeleted?: (id: string) => void;
+  templateSaved?: (t: BookTemplate) => void;
+  templateDeleted?: (id: string) => void;
+  photoAdded?: (ref: string, blob: Blob) => void;
+  missingPhoto?: (ref: string) => Promise<Blob | undefined>;
+} = {};
+/** tells open screens that journals changed (for example, from another device) */
+export const announce = () => typeof window !== 'undefined' && window.dispatchEvent(new Event('hikaya:changed'));
+
 function open(): Promise<IDBDatabase> {
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve, reject) => {
@@ -61,6 +73,7 @@ export const getJournal = (id: string) => tx<Journal | undefined>('journals', 'r
 let askedToKeep = false;
 export async function saveJournal(j: Journal) {
   await tx('journals', 'readwrite', (s) => s.put(j));
+  sync.journalSaved?.(j);
   // after the first real save, ask the browser to keep this app's data (browsers grant it more readily once data exists)
   if (!askedToKeep) {
     askedToKeep = true;
@@ -69,6 +82,19 @@ export async function saveJournal(j: Journal) {
 }
 
 export async function deleteJournal(j: Journal) {
+  await removeJournalHere(j);
+  sync.journalDeleted?.(j.id);
+}
+
+/* ── for cloud.ts: change this device's copy without sending it back to the account ── */
+export const putJournalHere = (j: Journal) => tx('journals', 'readwrite', (s) => s.put(j));
+export const putTemplateHere = (t: BookTemplate) => tx('templates', 'readwrite', (s) => s.put(t));
+export const deleteTemplateHere = (id: string) => tx('templates', 'readwrite', (s) => s.delete(id));
+export async function getPhotoBlob(ref: string) {
+  return (await tx<{ id: string; blob: Blob } | undefined>('photos', 'readonly', (s) => s.get(ref)))?.blob;
+}
+export const putPhotoBlob = (ref: string, blob: Blob) => tx('photos', 'readwrite', (s) => s.put({ id: ref, blob }));
+export async function removeJournalHere(j: Journal) {
   await tx('journals', 'readwrite', (s) => s.delete(j.id));
   // remove photos that no other journal uses
   const others = await listJournals();
@@ -83,8 +109,14 @@ function photoIds(j: Journal) {
 // ---------------------------------------------------------------- templates
 
 export const listCustomTemplates = () => tx<BookTemplate[]>('templates', 'readonly', (s) => s.getAll());
-export const saveTemplate = (t: BookTemplate) => tx('templates', 'readwrite', (s) => s.put(t));
-export const deleteTemplate = (id: string) => tx('templates', 'readwrite', (s) => s.delete(id));
+export async function saveTemplate(t: BookTemplate) {
+  await tx('templates', 'readwrite', (s) => s.put(t));
+  sync.templateSaved?.(t);
+}
+export async function deleteTemplate(id: string) {
+  await tx('templates', 'readwrite', (s) => s.delete(id));
+  sync.templateDeleted?.(id);
+}
 
 // ---------------------------------------------------------------- photos
 
@@ -104,6 +136,7 @@ export async function addPhoto(file: Blob): Promise<PhotoRef> {
   const blob = await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('Could not read photo'))), 'image/jpeg', 0.88));
   const id = uid('p_');
   await tx('photos', 'readwrite', (s) => s.put({ id, blob }));
+  sync.photoAdded?.(id, blob);
   return { id, ref: id, width: w, height: h };
 }
 
@@ -113,9 +146,14 @@ export async function photoUrl(ref: string): Promise<string> {
   const hit = urlCache.get(ref);
   if (hit) return hit;
   if (isBuiltInPhoto(ref)) return demoPhotoUrl(ref) ?? builtInPlaceholder(ref);
-  const row = await tx<{ id: string; blob: Blob } | undefined>('photos', 'readonly', (s) => s.get(ref));
-  if (!row) return '';
-  const url = URL.createObjectURL(row.blob);
+  let blob = await getPhotoBlob(ref);
+  if (!blob && sync.missingPhoto) {
+    // made on another device: fetch it from your account once, then keep it here
+    blob = await sync.missingPhoto(ref);
+    if (blob) await putPhotoBlob(ref, blob);
+  }
+  if (!blob) return '';
+  const url = URL.createObjectURL(blob);
   urlCache.set(ref, url);
   return url;
 }

@@ -377,3 +377,33 @@ input[type=range] { accent-color: var(--forest); width: 100%; }
 .demo-badge { display: inline-block; vertical-align: middle; margin-left: 8px; padding: 2px 7px; border-radius: 999px; background: var(--sand); color: var(--forest); font-family: var(--sans); font-size: 10px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
 @keyframes fade { from { opacity: 0; } }
 @media (max-width: 520px) { .modal-actions .spacer { display: none; } .modal-actions .btn { flex: 1; } .modal-actions .btn.ghost { order: 3; flex-basis: 100%; } }
+
+/* ---------------- account + planned trips */
+.avatar { position: relative; }
+.sync-dot { position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; background: var(--teal); border: 2px solid var(--paper); }
+.sync-dot.busy { background: var(--sun); }
+.sync-dot.err { background: var(--danger); }
+.account { margin: 12px 0; padding: 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+.account .label { margin-top: 0; }
+.plan-hint { margin: -10px 0 28px; }
+.link { color: var(--forest); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.trips { margin: 0 0 38px; }
+.trip-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.trip { display: flex; gap: 16px; padding: 16px; border-radius: var(--r-lg); background: linear-gradient(135deg, #FFFDF9, #F4EDDF); border: 1px solid var(--line); }
+.trip-cover { flex: none; width: 96px; }
+.trip-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.trip-title { text-decoration: none; color: var(--ink); }
+.trip-days { align-self: flex-start; margin-top: 2px; padding: 3px 10px; border-radius: 999px; background: var(--forest); color: var(--ivory); font-size: 12px; font-weight: 600; }
+.trip-budget { margin: 6px 0 0; font-size: 14px; }
+.trip-budget b { font-family: var(--serif); font-weight: 500; font-size: 17px; }
+.trip-wish { margin: 0; font-size: 13px; color: var(--teal); font-weight: 600; }
+.trip-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.plan-badge { background: #DCEBE7; color: var(--teal); }
+.plan-box { margin-top: 22px; padding: 14px 16px; border-radius: var(--r-lg); border: 1px dashed var(--line-strong); display: flex; flex-direction: column; gap: 12px; }
+.plan-box.on { border-style: solid; background: var(--paper); }
+.plan-toggle { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.plan-toggle input { margin-top: 4px; width: 18px; height: 18px; accent-color: var(--forest); }
+.plan-toggle span { display: flex; flex-direction: column; gap: 2px; }
+.plan-toggle small { color: var(--muted); }
+.small-toggle span { font-size: 14px; }
+@media (max-width: 520px) { .trip { padding: 12px; gap: 12px; } .trip-cover { width: 76px; } }

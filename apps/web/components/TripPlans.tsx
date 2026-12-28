@@ -1,0 +1,134 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import Link from 'next/link';
+import { formatRange, type BookTemplate, type Journal } from '@tj/core';
+import { photoUrl, saveJournal } from '@/lib/db';
+import { getTripWish, hasFirebase, saveTripWish, setTripWishStatus, signIn, useCloud, type TripWish } from '@/lib/cloud';
+import { CoverThumb } from '@/components/CoverThumb';
+
+export const CURRENCIES = ['ETB', 'USD', 'EUR', 'GBP', 'SAR', 'AED'];
+const MIZAN = 'https://mizan-blue-kappa.vercel.app/#/wishlist';
+const daysTo = (d?: string) => (d ? Math.round((new Date(d + 'T12:00:00').getTime() - Date.now()) / 864e5) : undefined);
+const money = (n: number, c: string) => `${Math.round(n).toLocaleString()} ${c}`;
+
+/** Trips you're still planning, with a way to save for each one in MIZAN (the shared wishlist). */
+export function TripPlans({ journals, covers, find, onChange }: { journals: Journal[]; covers: Record<string, Record<string, string>>; find: (id: string) => BookTemplate; onChange: () => void }) {
+  const plans = journals.filter((j) => j.plan).sort((a, b) => (a.startDate ?? '9').localeCompare(b.startDate ?? '9'));
+  if (!plans.length)
+    return (
+      <p className="small muted plan-hint">
+        ✈️ Dreaming of a trip? <Link href="/new?plan=1" className="link">Plan it here</Link> and save for it in MIZAN.
+      </p>
+    );
+  return (
+    <section className="trips">
+      <div className="row" style={{ alignItems: 'baseline', marginBottom: 14 }}>
+        <h2 className="h2">Trips I&apos;m planning</h2>
+        <span className="tiny">{plans.length}</span>
+        <span className="spacer" />
+        <Link className="btn ghost small" href="/new?plan=1">＋ Plan a trip</Link>
+      </div>
+      <div className="trip-list">
+        {plans.map((j) => <TripCard key={j.id} j={j} cover={covers[j.id] ?? {}} template={find(j.templateId)} onChange={onChange} />)}
+      </div>
+    </section>
+  );
+}
+
+function TripCard({ j, cover, template, onChange }: { j: Journal; cover: Record<string, string>; template: BookTemplate; onChange: () => void }) {
+  const { user } = useCloud();
+  const [wish, setWish] = useState<TripWish | undefined>();
+  const [edit, setEdit] = useState(false);
+  const wishId = j.plan?.wishId;
+  useEffect(() => {
+    if (user && wishId) getTripWish(wishId).then(setWish);
+  }, [user, wishId]);
+  const days = daysTo(j.startDate);
+  const plan = j.plan!;
+  async function went() {
+    if (!confirm(`Mark "${j.title}" as a trip you took? It stays in your library as a journal to fill with memories.`)) return;
+    if (wishId && user) await setTripWishStatus(wishId, 'completed').catch(() => undefined);
+    await saveJournal({ ...j, plan: undefined, updatedAt: new Date().toISOString() });
+    onChange();
+  }
+  return (
+    <article className="trip">
+      <Link href={`/journal?id=${j.id}`} className="trip-cover"><CoverThumb journal={j} template={template} photoSrc={cover} /></Link>
+      <div className="trip-body">
+        <Link href={`/journal?id=${j.id}`} className="h3 trip-title">{j.title || 'Untitled trip'}</Link>
+        <span className="tiny">{[j.destination, formatRange(j.startDate, j.endDate)].filter(Boolean).join(' · ') || 'No dates yet'}</span>
+        {days !== undefined && days >= 0 && <span className="trip-days">{days === 0 ? 'Today!' : `in ${days} day${days === 1 ? '' : 's'}`}</span>}
+        <p className="trip-budget">{plan.budget ? <>Budget <b>{money(plan.budget, plan.currency ?? 'ETB')}</b></> : 'No budget yet'}</p>
+        {wishId && user ? (
+          <p className="trip-wish">
+            {wish?.status === 'completed' ? '✓ Done' : wish ? '💰 On your wishlist' : '💰 Saved to your wishlist'}
+            {' · '}<a href={MIZAN} target="_blank" rel="noreferrer" className="link">Save in MIZAN</a>
+          </p>
+        ) : null}
+        <div className="trip-btns">
+          {hasFirebase && !user && <button className="btn small" onClick={signIn}>Sign in to save for it</button>}
+          {user && !wishId && <button className="btn small primary" onClick={() => setEdit(true)}>💰 Save for this trip</button>}
+          {user && wishId && <button className="btn small ghost" onClick={() => setEdit(true)}>Edit budget</button>}
+          {!hasFirebase && <button className="btn small ghost" onClick={() => setEdit(true)}>Budget</button>}
+          <button className="btn small ghost" onClick={went}>We went ✓</button>
+        </div>
+      </div>
+      {edit && <PlanDialog j={j} close={() => setEdit(false)} done={(w) => { setWish(w); onChange(); }} />}
+    </article>
+  );
+}
+
+/** Set the budget and put the trip on the wishlist (MIZAN + Lifolio). */
+export function PlanDialog({ j, close, done }: { j: Journal; close: () => void; done: (w?: TripWish) => void }) {
+  const { user } = useCloud();
+  const [budget, setBudget] = useState(j.plan?.budget ? String(j.plan.budget) : '');
+  const [cur, setCur] = useState(j.plan?.currency ?? 'ETB');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  async function save() {
+    setBusy(true);
+    setErr('');
+    try {
+      const amount = Number(budget.replace(/[, ]/g, '')) || 0;
+      let wishId = j.plan?.wishId;
+      let w: TripWish | undefined;
+      if (user) {
+        const p = j.coverPhoto ?? j.entries.find((e) => e.photos.length)?.photos[0];
+        const blob = p ? await fetch(await photoUrl(p.ref)).then((r) => r.blob()).catch(() => undefined) : undefined;
+        wishId = await saveTripWish(j, amount, cur, blob);
+        w = await getTripWish(wishId);
+      }
+      await saveJournal({ ...j, plan: { budget: amount || undefined, currency: cur, wishId }, updatedAt: new Date().toISOString() });
+      done(w);
+      close();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return createPortal(
+    <div className="modal-back" onClick={close}>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="plan-title" onClick={(e) => e.stopPropagation()}>
+        <h2 id="plan-title" className="h3" style={{ margin: 0 }}>Save for {j.destination || j.title}</h2>
+        <p className="small muted" style={{ margin: 0 }}>
+          {user
+            ? 'This trip goes on your wishlist, shared with MIZAN and Lifolio. In MIZAN, tap "Save for this" to start a travel goal.'
+            : 'Sign in to put this trip on your wishlist in MIZAN and Lifolio. For now the budget is kept with the journal.'}
+        </p>
+        <div className="grid2">
+          <div><span className="label">How much will it cost?</span><input className="input" inputMode="decimal" autoFocus value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="e.g. 45000" /></div>
+          <div><span className="label">Currency</span><select className="input" value={cur} onChange={(e) => setCur(e.target.value)}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></div>
+        </div>
+        {err && <p className="small" style={{ color: 'var(--danger)', margin: 0 }}>{err}</p>}
+        <div className="modal-actions">
+          <button className="btn ghost" onClick={close}>Cancel</button>
+          <span className="spacer" />
+          <button className="btn primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : user ? (j.plan?.wishId ? 'Update wishlist' : 'Add to my wishlist') : 'Save budget'}</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
