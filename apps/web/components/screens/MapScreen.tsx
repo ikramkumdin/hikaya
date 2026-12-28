@@ -106,10 +106,15 @@ export default function MapScreen() {
     (async () => {
       const ml = await import('maplibre-gl');
       if (gone || !box.current) return;
+      // the map draws in a background worker; its file is copied to /maplibre at build time
+      ml.setWorkerUrl(`${location.origin}/maplibre/maplibre-gl-worker.mjs?v=${ml.getVersion()}`);
       const m = new ml.Map({ container: box.current, style: STYLE, center: [39.5, 9], zoom: 1.6, attributionControl: { compact: true } });
       m.addControl(new ml.NavigationControl({ visualizePitch: false }), 'top-right');
       m.on('style.load', () => { m.setProjection({ type: 'globe' }); setReady(true); });
-      m.on('error', (e) => { if (!m.isStyleLoaded() && String(e.error?.message ?? '').match(/fetch|network|load/i)) setFailed(true); });
+      let drawn = false;
+      m.on('data', (e) => { if (e.dataType === 'source' && (e as { tile?: unknown }).tile) drawn = true; });
+      m.on('error', (e) => { if (!drawn && String(e.error?.message ?? '').match(/fetch|network|load|worker/i)) setFailed(true); });
+      m.on('idle', () => setFailed(false));
       map.current = m;
     })().catch(() => setFailed(true));
     return () => { gone = true; map.current?.remove(); map.current = null; };
