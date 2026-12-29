@@ -23,6 +23,10 @@ const P: Record<string, React.ReactNode> = {
   bulb: <><path d="M9 17.5h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2v.6h5v-.6c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" /></>,
   chevron: <path d="M9 6l6 6-6 6" />,
   africa: <path d="M8.5 3.5l4 .5 2 1.5 1.5 3 3 1-.5 3-2 2.5.5 3-2 3-1.5.5-1-3-1.5-3.5-2-1-1.5-3.5L5 8.5 6 5z" fill="currentColor" stroke="none" />,
+  search: <><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></>,
+  back: <path d="M19 12H5M11 6l-6 6 6 6" />,
+  compass: <><circle cx="12" cy="12" r="9" /><path d="M15.5 8.5l-2 5-5 2 2-5z" /></>,
+  grid: <><rect x="4" y="4" width="7" height="7" rx="1" /><rect x="13" y="4" width="7" height="7" rx="1" /><rect x="4" y="13" width="7" height="7" rx="1" /><rect x="13" y="13" width="7" height="7" rx="1" /></>,
   close: <path d="M6 6l12 12M18 6L6 18" />,
 };
 export function Ic({ n, size = 18, className }: { n: keyof typeof P | string; size?: number; className?: string }) {
