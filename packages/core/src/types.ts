@@ -110,6 +110,8 @@ export interface Journal {
   wishId?: string;
   /** shown only inside its journal(s), not in the list of trips */
   hidden?: boolean;
+  /** where the trip is on the map, when you placed it yourself ("6.2° N, 36.6° E") */
+  coordinates?: string;
   createdAt: string;
   updatedAt: string;
 }

@@ -72,22 +72,30 @@ function ownTrips(all: Journal[]) {
  */
 function queriesFor(location: string, destination?: string): string[] {
   const tidy = (t: string) => t.replace(/\s+/g, ' ').replace(/^[\s,]+|[\s,]+$/g, '');
-  const loc = tidy(location);
+  // words around a place that aren't part of its name: "Near Menagesha, west of Addis Ababa", "3 days trip to Omo", "Kembata highlands"
+  const plain = (t: string) => tidy(t
+    .replace(/\b\d+\s*(?:days?|nights?|weeks?)\b/gi, ' ')
+    .replace(/\b(?:trip|journey|visit|weekend|tour|holiday|vacation)\s+(?:to|in|at|around)\b/gi, ' ')
+    .replace(/\b(?:near|around|outside|close to|just)\b/gi, ' ')
+    .replace(/\b(?:north|south|east|west|northern|southern|eastern|western|central)(?:\s*-?\s*(?:east|west))?\s+of\b/gi, ' ')
+    .replace(/\b(?:highlands?|lowlands?|area|region|surroundings|countryside)\b/gi, ' '));
+  const loc = plain(location);
   const inner = [...loc.matchAll(/\(([^)]+)\)/g)].map((m) => tidy(m[1]));
   const bare = tidy(loc.replace(/\([^)]*\)/g, ''));
   const segs = bare.split(',').map(tidy).filter(Boolean);
   const region = segs.length > 1 ? segs.at(-1) : undefined;
   const parts = segs[0] ? segs[0].split(/\s*(?:&|\/|;|\+|·|\band\b)\s*/i).map(tidy).filter((x) => x.length > 2) : [];
-  const dest = destination ? tidy(destination) : undefined;
+  const dest = destination ? plain(destination) : undefined;
   const out = [
     dest && !loc.toLowerCase().includes(dest.toLowerCase()) ? `${bare}, ${dest}` : '',
     bare,
     ...parts.flatMap((x) => [region ? `${x}, ${region}` : '', dest && dest !== x ? `${x}, ${dest}` : '', x]),
     ...inner,
     segs[0] ?? '',
+    ...segs.slice(1),
     region ?? '',
   ];
-  return [...new Set(out.filter((q) => q && q.length > 2))].slice(0, 8);
+  return [...new Set(out.filter((q) => q && q.length > 2))].slice(0, 10);
 }
 const flag = (cc?: string) => (cc && cc.length === 2 ? String.fromCodePoint(...[...cc].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65)) : '🏳️');
 const daysOf = (j: Journal) => (j.startDate && j.endDate ? Math.round((Date.parse(j.endDate) - Date.parse(j.startDate)) / 864e5) + 1 : new Set(j.entries.map((e) => e.date).filter(Boolean)).size);
@@ -114,6 +122,28 @@ export default function MapScreen() {
   }, []);
 
   const [missing, setMissing] = useState<Pin[]>([]);
+  const [placing, setPlacing] = useState<Pin | null>(null);
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !placing) return;
+    m.getCanvas().style.cursor = 'crosshair';
+    const pick = async (e: { lngLat: { lat: number; lng: number } }) => {
+      const where = formatCoords(e.lngLat.lat, e.lngLat.lng);
+      const j = (await listJournals()).find((x) => x.id === placing.journal.id);
+      if (j) {
+        const next = placing.entry
+          ? { ...j, entries: j.entries.map((x) => (x.id === placing.entry!.id ? { ...x, coordinates: where } : x)) }
+          : { ...j, coordinates: where };
+        await saveJournal({ ...next, updatedAt: new Date().toISOString() });
+      }
+      setPlacing(null);
+      setJournals(ownTrips(await listJournals()));
+    };
+    m.once('click', pick);
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setPlacing(null);
+    window.addEventListener('keydown', key);
+    return () => { m.off('click', pick); m.getCanvas().style.cursor = ''; window.removeEventListener('keydown', key); };
+  }, [placing]);
   // pins: typed coordinates first, then place names looked up one by one
   useEffect(() => {
     if (!journals) return;
@@ -127,9 +157,13 @@ export default function MapScreen() {
           const base = { key: `${j.id}:${e.id}`, journal: j, entry: e, title: e.title || e.location || j.title, planned: !!j.plan };
           const c = parseCoords(e.coordinates);
           if (c) out.push({ ...base, ...c, movable: true });
-          else todo.push({ pin: { ...base, movable: false }, queries: queriesFor(e.location!, j.destination) });
+          else todo.push({ pin: { ...base, movable: false }, queries: [...new Set([...queriesFor(e.location!, j.destination), ...(j.destination ? queriesFor(j.destination) : [])])] });
         }
-        if (!located.length && j.destination) todo.push({ pin: { key: j.id, journal: j, title: j.title, planned: !!j.plan, movable: false }, queries: queriesFor(j.destination) });
+        if (!located.length) {
+          const mine = parseCoords(j.coordinates);
+          if (mine) out.push({ key: j.id, journal: j, title: j.title, planned: !!j.plan, movable: true, ...mine });
+          else if (j.destination || j.title) todo.push({ pin: { key: j.id, journal: j, title: j.title, planned: !!j.plan, movable: false }, queries: [...new Set([...(j.destination ? queriesFor(j.destination) : []), ...queriesFor(j.title)])] });
+        }
       }
       // already looked up before: show at once
       const rest: typeof todo = [];
@@ -141,6 +175,7 @@ export default function MapScreen() {
       if (!live) return;
       setPins([...out]);
       setFinding(rest.length);
+      setMissing([]);
       const lost: Pin[] = [];
       for (const t of rest) {
         let spot: Spot | null = null;
@@ -236,12 +271,13 @@ export default function MapScreen() {
         el.setAttribute('aria-label', `${p.title}, ${p.journal.title}`);
         el.append(Object.assign(document.createElement('i'), { className: 'pin-ring' }));
         const pop = new ml.Popup({ offset: 30, closeButton: false, maxWidth: '280px', className: 'pin-popup' }).setDOMContent(popup(p));
-        const k = new ml.Marker({ element: el, draggable: !!p.entry, anchor: 'bottom' }).setLngLat([p.lon, p.lat]).setPopup(pop).addTo(m);
-        if (p.entry) k.on('dragend', async () => {
+        const k = new ml.Marker({ element: el, draggable: !!p.entry || p.movable, anchor: 'bottom' }).setLngLat([p.lon, p.lat]).setPopup(pop).addTo(m);
+        if (p.entry || p.movable) k.on('dragend', async () => {
           const at = k.getLngLat();
-          if (!confirm(`Put "${p.title}" here? This saves the spot in the memory.`)) { k.setLngLat([p.lon, p.lat]); return; }
+          if (!confirm(`Put "${p.title}" here? This saves the spot${p.entry ? ' in the memory' : ' for the trip'}.`)) { k.setLngLat([p.lon, p.lat]); return; }
           const j = p.journal;
-          await saveJournal({ ...j, entries: j.entries.map((e) => (e.id === p.entry!.id ? { ...e, coordinates: formatCoords(at.lat, at.lng) } : e)), updatedAt: new Date().toISOString() });
+          const spot = formatCoords(at.lat, at.lng);
+          await saveJournal({ ...(p.entry ? { ...j, entries: j.entries.map((e) => (e.id === p.entry!.id ? { ...e, coordinates: spot } : e)) } : { ...j, coordinates: spot }), updatedAt: new Date().toISOString() });
           setJournals(ownTrips(await listJournals()));
         });
         return k;
@@ -349,8 +385,13 @@ export default function MapScreen() {
           {missing.length > 0 && finding === 0 && (
             <details className="mp-missing">
               <summary>{missing.length} place{missing.length === 1 ? '' : 's'} not on the map yet</summary>
-              <p>The map couldn&apos;t find these names. Open the memory and write the place more simply (for example “Lake Langano”), or add its coordinates.</p>
-              <ul>{missing.map((m) => <li key={m.key}><Link href={`/journal?id=${m.journal.id}${m.entry ? `&entry=${m.entry.id}` : ''}`}>{m.entry?.location || m.journal.destination}</Link><small>{m.journal.title}</small></li>)}</ul>
+              <p>The map couldn&apos;t find these names. Tap <b>Place it</b>, then tap the spot on the map. Or open the memory and write the place more simply (for example “Sebeta” or “Durame”).</p>
+              <ul>{missing.map((m) => (
+                <li key={m.key}>
+                  <span><Link href={`/journal?id=${m.journal.id}${m.entry ? `&entry=${m.entry.id}` : ''}`}>{m.entry?.location || m.journal.destination || m.journal.title}</Link><small>{m.journal.title}</small></span>
+                  <button className="mp-place" onClick={() => { setPlacing(m); if (window.innerWidth < 760) window.scrollTo(0, 0); }}><Ic n="pin" size={14} /> Place it</button>
+                </li>
+              ))}</ul>
             </details>
           )}
           <div className="mp-head"><h2><Ic n="image" size={20} /> My memories</h2><Link href="/">View all <Ic n="arrow" size={14} /></Link></div>
@@ -377,6 +418,12 @@ export default function MapScreen() {
         </div>
       </aside>
 
+      {placing && (
+        <div className="map-placing" role="status">
+          <Ic n="pin" size={18} /><span>Tap where <b>{placing.entry?.location || placing.journal.destination || placing.journal.title}</b> is. Zoom in first for a closer spot.</span>
+          <button onClick={() => setPlacing(null)}>Cancel</button>
+        </div>
+      )}
       <div className="map-tools">
         <div className="mt-seg" role="group" aria-label="Globe or flat map">
           <button className={mode === '3d' ? 'on' : ''} onClick={() => pickMode('3d')}><Ic n="globe" size={18} /> 3D</button>
