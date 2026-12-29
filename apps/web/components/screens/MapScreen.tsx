@@ -66,7 +66,29 @@ function ownTrips(all: Journal[]) {
     return !(j.entries.length > 1 && shared >= j.entries.length / 2);
   });
 }
-const where = (e: JournalEntry | undefined, j: Journal) => [e?.location, j.destination].filter(Boolean).join(', ');
+/**
+ * Ways to look a place up, from most to least exact: "Lake Langano & Lake Abijatta, Oromia" also tries
+ * "Lake Langano, Oromia", "Lake Langano", "Lake Abijatta"…; "Bishoftu (Debre Zeyit)" also tries "Debre Zeyit".
+ */
+function queriesFor(location: string, destination?: string): string[] {
+  const tidy = (t: string) => t.replace(/\s+/g, ' ').replace(/^[\s,]+|[\s,]+$/g, '');
+  const loc = tidy(location);
+  const inner = [...loc.matchAll(/\(([^)]+)\)/g)].map((m) => tidy(m[1]));
+  const bare = tidy(loc.replace(/\([^)]*\)/g, ''));
+  const segs = bare.split(',').map(tidy).filter(Boolean);
+  const region = segs.length > 1 ? segs.at(-1) : undefined;
+  const parts = segs[0] ? segs[0].split(/\s*(?:&|\/|;|\+|·|\band\b)\s*/i).map(tidy).filter((x) => x.length > 2) : [];
+  const dest = destination ? tidy(destination) : undefined;
+  const out = [
+    dest && !loc.toLowerCase().includes(dest.toLowerCase()) ? `${bare}, ${dest}` : '',
+    bare,
+    ...parts.flatMap((x) => [region ? `${x}, ${region}` : '', dest && dest !== x ? `${x}, ${dest}` : '', x]),
+    ...inner,
+    segs[0] ?? '',
+    region ?? '',
+  ];
+  return [...new Set(out.filter((q) => q && q.length > 2))].slice(0, 8);
+}
 const flag = (cc?: string) => (cc && cc.length === 2 ? String.fromCodePoint(...[...cc].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65)) : '🏳️');
 const daysOf = (j: Journal) => (j.startDate && j.endDate ? Math.round((Date.parse(j.endDate) - Date.parse(j.startDate)) / 864e5) + 1 : new Set(j.entries.map((e) => e.date).filter(Boolean)).size);
 const TAGLINES: Record<string, string> = { Ethiopia: 'A land of timeless beauty', Kenya: 'Where the wild runs free', Tanzania: 'Islands, spice and plains', 'United Arab Emirates': 'Desert and skyline' };
@@ -91,6 +113,7 @@ export default function MapScreen() {
     return () => window.removeEventListener('hikaya:changed', load);
   }, []);
 
+  const [missing, setMissing] = useState<Pin[]>([]);
   // pins: typed coordinates first, then place names looked up one by one
   useEffect(() => {
     if (!journals) return;
@@ -104,9 +127,9 @@ export default function MapScreen() {
           const base = { key: `${j.id}:${e.id}`, journal: j, entry: e, title: e.title || e.location || j.title, planned: !!j.plan };
           const c = parseCoords(e.coordinates);
           if (c) out.push({ ...base, ...c, movable: true });
-          else todo.push({ pin: { ...base, movable: false }, queries: [where(e, j), e.location!].filter((q, i, a) => q && a.indexOf(q) === i) });
+          else todo.push({ pin: { ...base, movable: false }, queries: queriesFor(e.location!, j.destination) });
         }
-        if (!located.length && j.destination) todo.push({ pin: { key: j.id, journal: j, title: j.title, planned: !!j.plan, movable: false }, queries: [j.destination] });
+        if (!located.length && j.destination) todo.push({ pin: { key: j.id, journal: j, title: j.title, planned: !!j.plan, movable: false }, queries: queriesFor(j.destination) });
       }
       // already looked up before: show at once
       const rest: typeof todo = [];
@@ -118,12 +141,15 @@ export default function MapScreen() {
       if (!live) return;
       setPins([...out]);
       setFinding(rest.length);
+      const lost: Pin[] = [];
       for (const t of rest) {
         let spot: Spot | null = null;
         for (const q of t.queries) if ((spot = await lookup(q))) break;
         if (!live) return;
         if (spot) out.push({ ...t.pin, ...spot });
+        else lost.push({ ...t.pin, lat: 0, lon: 0 });
         setPins([...out]);
+        setMissing([...lost]);
         setFinding((n) => n - 1);
       }
       // countries for pins you placed yourself
@@ -205,13 +231,16 @@ export default function MapScreen() {
     for (const p of pins) if (p.country) by.set(p.country, [...(by.get(p.country) ?? []), p]);
     return [...by.entries()].sort((a, b) => b[1].length - a[1].length);
   }, [pins]);
-  const places = new Set(pins.map((p) => `${p.lat.toFixed(2)},${p.lon.toFixed(2)}`)).size;
+  // counted from your trips (not only the places found on the map yet)
+  const went = (journals ?? []).filter((j) => !j.plan);
+  const places = new Set(went.flatMap((j) => (j.entries.some((e) => e.location) ? j.entries.map((e) => e.location) : [j.destination]).filter(Boolean).map((l) => l!.trim().toLowerCase()))).size;
+  const planned = (journals ?? []).filter((j) => j.plan).length;
   const trips = useMemo(() => {
     const seen = new Map<string, { j: Journal; ps: Pin[] }>();
     for (const p of pins) { const t = seen.get(p.journal.id) ?? { j: p.journal, ps: [] }; t.ps.push(p); seen.set(p.journal.id, t); }
     return [...seen.values()].sort((a, b) => newestFirst(a.j, b.j));
   }, [pins]);
-  const taken = trips.filter((t) => !t.j.plan).length;
+  const taken = went.length;
 
   // trip covers, for the memories list and the featured country
   const [covers, setCovers] = useState<Record<string, string>>({});
@@ -267,8 +296,9 @@ export default function MapScreen() {
           <div className="mp-nums">
             <span><b>{places}</b>{places === 1 ? 'Place' : 'Places'}</span>
             <span><b>{countries.length}</b>{countries.length === 1 ? 'Country' : 'Countries'}</span>
-            <span><b>{taken}</b>{taken === 1 ? 'Journey' : 'Journeys'}</span>
+            <span><b>{taken}</b>{taken === 1 ? 'Journey' : 'Journeys'}{planned > 0 && <small>+{planned} planned</small>}</span>
           </div>
+          {finding > 0 && <p className="mp-finding">Finding {finding} place{finding === 1 ? '' : 's'} on the map…</p>}
         </div>
         <div className="mp-body">
           <div className="mp-chips">
@@ -291,6 +321,13 @@ export default function MapScreen() {
               <p>{failed ? 'The map couldn’t load. Check your internet connection.' : finding > 0 ? `Finding ${finding} more place${finding === 1 ? '' : 's'}…` : 'Click a pin to see your memory. Drag a pin to move it, or add a place to a memory and it appears here.'}</p>
               <button aria-label="Hide this tip" onClick={() => { setTip(false); try { localStorage.setItem('hk-map-tip', 'off'); } catch { /* fine */ } }}><Ic n="close" size={16} /></button>
             </div>
+          )}
+          {missing.length > 0 && finding === 0 && (
+            <details className="mp-missing">
+              <summary>{missing.length} place{missing.length === 1 ? '' : 's'} not on the map yet</summary>
+              <p>The map couldn&apos;t find these names. Open the memory and write the place more simply (for example “Lake Langano”), or add its coordinates.</p>
+              <ul>{missing.map((m) => <li key={m.key}><Link href={`/journal?id=${m.journal.id}${m.entry ? `&entry=${m.entry.id}` : ''}`}>{m.entry?.location || m.journal.destination}</Link><small>{m.journal.title}</small></li>)}</ul>
+            </details>
           )}
           <div className="mp-head"><h2><Ic n="image" size={20} /> My memories</h2><Link href="/">View all <Ic n="arrow" size={14} /></Link></div>
           <ul className="mp-list">

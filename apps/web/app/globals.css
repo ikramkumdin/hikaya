@@ -787,3 +787,13 @@ input[type=range] { accent-color: var(--forest); width: 100%; }
   .map-feature, .map-motto { display: none; }
 }
 .map-page .maplibregl-ctrl-attrib-inner { font-size: 10px; }
+
+.mp-nums small { font-family: var(--sans); font-size: 11.5px; color: #E8D9B8; margin-top: 2px; }
+.mp-finding { margin: 10px 0 0; font-size: 13px; color: #E8D9B8; text-align: center; }
+.mp-missing { padding: 12px 14px; border-radius: 14px; background: #FBEFE3; border: 1px solid #EBCDB0; }
+.mp-missing summary { cursor: pointer; font-weight: 600; font-size: 14.5px; color: #8E3F18; }
+.mp-missing p { margin: 8px 0; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
+.mp-missing ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.mp-missing li { display: flex; flex-direction: column; }
+.mp-missing a { color: var(--ink); font-weight: 500; }
+.mp-missing small { color: var(--muted); font-size: 12px; }
