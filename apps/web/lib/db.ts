@@ -366,3 +366,18 @@ async function importBundleData(bundle: JournalBundle, old: Journal | undefined,
   }
   return j;
 }
+
+/** when a trip happened: its start date, else its latest memory's date, else when it was made (for newest-first lists) */
+export const tripDate = (j: Journal) => j.startDate || j.entries.map((e) => e.date).filter(Boolean).sort().at(-1) || j.createdAt.slice(0, 10);
+export const newestFirst = (a: Journal, b: Journal) => tripDate(b).localeCompare(tripDate(a));
+
+/** A journal's cover photo that still exists: its own, else the first of its trips' covers that does. */
+export async function bookCover(b: TripBook, trips: Journal[]): Promise<{ photo?: PhotoRef; url?: string }> {
+  const list = b.tripIds.map((id) => trips.find((t) => t.id === id)).filter((t): t is Journal => !!t);
+  const tries = [b.coverPhoto, ...list.map((t) => t.coverPhoto ?? t.entries.find((e) => e.photos.length)?.photos[0])].filter((p): p is PhotoRef => !!p);
+  for (const p of tries) {
+    const url = await photoUrl(p.ref).catch(() => '');
+    if (url) return { photo: p, url };
+  }
+  return {};
+}

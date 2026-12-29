@@ -3,7 +3,7 @@ import { use, useEffect, useState } from 'react';
 import { browser } from 'react-dom';
 import Link from 'next/link';
 import { bookOfTrips, formatRange, type Journal, type TripBook } from '@tj/core';
-import { deleteBook, listBooks, listJournals, photoUrl } from '@/lib/db';
+import { bookCover, deleteBook, listBooks, listJournals } from '@/lib/db';
 import { useTemplates } from '@/lib/hooks';
 import { CoverThumb } from '@/components/CoverThumb';
 import { JournalDetailsDialog, MergeJournalDialog } from '@/components/Dialogs';
@@ -24,7 +24,12 @@ export default function Journals() {
         return { b, j: bookOfTrips(b, trips), trips: list.length, list };
       });
       setBooks(out);
-      const pairs = await Promise.all(out.map(async ({ j }) => [j.id, j.coverPhoto ? { [j.coverPhoto.id]: await photoUrl(j.coverPhoto.ref) } : {}] as const));
+      const pairs = await Promise.all(out.map(async (o) => {
+        const c = await bookCover(o.b, trips);
+        o.j = { ...o.j, coverPhoto: c.photo };
+        return [o.b.id, c.photo && c.url ? { [c.photo.id]: c.url } : {}] as const;
+      }));
+      setBooks([...out]);
       setCovers(Object.fromEntries(pairs));
     };
     load();

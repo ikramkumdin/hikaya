@@ -4,7 +4,7 @@ import { browser, createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { BUILT_IN_TEMPLATES, SAMPLE_JOURNAL, bookOfTrips, type TripBook, formatRange, isDemoJournal, uid, type Journal, type PhotoRef } from '@tj/core';
-import { deleteJournal, importFile, listBooks, listJournals, photoUrl, saveJournal, type ImportChoice, type ImportClash } from '@/lib/db';
+import { bookCover, deleteJournal, importFile, listBooks, listJournals, newestFirst, photoUrl, saveJournal, type ImportChoice, type ImportClash } from '@/lib/db';
 import { ImportDialog } from '@/components/ImportDialog';
 import { useTemplates } from '@/lib/hooks';
 import { useSettings } from '@/lib/settings';
@@ -49,6 +49,11 @@ export default function Home() {
   const [books, setBooks] = useState<TripBook[]>([]);
   const [dlg, setDlg] = useState<{ kind: 'details' | 'journal' | 'split'; trip: Journal } | null>(null);
   const [showHidden, setShowHidden] = useState(false);
+  const [bookCovers, setBookCovers] = useState<Record<string, { photo?: PhotoRef; url?: string }>>({});
+  useEffect(() => {
+    if (!journals) return;
+    Promise.all(books.map(async (b) => [b.id, await bookCover(b, journals)] as const)).then((pairs) => setBookCovers(Object.fromEntries(pairs)));
+  }, [books, journals]);
   const reload = () => { listJournals().then(setJournals); listBooks().then(setBooks); };
   const cloud = useCloud();
   useEffect(() => {
@@ -160,7 +165,7 @@ export default function Home() {
   };
   const taken = journals?.filter((j) => !j.plan) ?? [];
   const hiddenCount = journals?.filter((j) => j.hidden).length ?? 0;
-  const shown = journals?.filter((j) => showHidden || !j.hidden) ?? [];
+  const shown = (journals?.filter((j) => showHidden || !j.hidden) ?? []).sort(newestFirst);
   const toggleHidden = async (j: Journal, hidden: boolean) => { await saveJournal({ ...j, hidden: hidden || undefined, updatedAt: new Date().toISOString() }); reload(); };
 
   return (
@@ -221,10 +226,11 @@ export default function Home() {
               </div>
               <div className="book-row">
                 {books.map((b) => {
-                  const j = bookOfTrips(b, journals);
+                  const c = bookCovers[b.id];
+                  const j = { ...bookOfTrips(b, journals), coverPhoto: c?.photo };
                   return (
                     <Link key={b.id} href={`/book?book=${b.id}`} className="book-chip">
-                      <CoverThumb journal={j} template={templates.find(b.templateId)} photoSrc={b.tripIds.reduce((a, id) => ({ ...a, ...(covers[id] ?? {}) }), {})} />
+                      <CoverThumb journal={j} template={templates.find(b.templateId)} photoSrc={c?.photo && c.url ? { [c.photo.id]: c.url } : {}} />
                       <b>{b.title}</b>
                       <small>{b.tripIds.filter((id) => journals.some((t) => t.id === id)).length} trips</small>
                     </Link>

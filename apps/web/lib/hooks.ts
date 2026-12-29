@@ -1,7 +1,8 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BUILT_IN_TEMPLATES, allPhotos, bookOfTrips, findTemplate, touch, type BookTemplate, type Journal, type TripBook } from '@tj/core';
-import { getBook, getJournal, listCustomTemplates, listJournals, photoUrls, saveBook, saveJournal } from './db';
+import { bookCover, getBook, getJournal, listCustomTemplates, listJournals, photoUrls, saveBook, saveJournal } from './db';
+import type { PhotoRef } from '@tj/core';
 
 export function useTemplates() {
   const [custom, setCustom] = useState<BookTemplate[]>([]);
@@ -110,7 +111,9 @@ export function useTripBook(id: string | null) {
     window.addEventListener('hikaya:changed', load);
     return () => window.removeEventListener('hikaya:changed', load);
   }, [id]);
-  const journal = useMemo(() => (book ? bookOfTrips(book, trips) : book), [book, trips]);
+  const [cover, setCover] = useState<PhotoRef | undefined>();
+  useEffect(() => { if (book) bookCover(book, trips).then((c) => setCover(c.photo)); }, [book, trips]);
+  const journal = useMemo(() => (book ? { ...bookOfTrips(book, trips), coverPhoto: cover } : book), [book, trips, cover]);
   const save = useCallback(async (change: Partial<TripBook>) => {
     if (!book) return;
     const next = { ...book, ...change, updatedAt: new Date().toISOString() };

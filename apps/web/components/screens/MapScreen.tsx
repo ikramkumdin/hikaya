@@ -5,7 +5,7 @@ import { browser } from 'react-dom';
 import Link from 'next/link';
 import type { Map as MlMap, Marker as MlMarker, LngLatBoundsLike, StyleSpecification } from 'maplibre-gl';
 import { isDemoJournal, type Journal, type JournalEntry } from '@tj/core';
-import { listJournals, photoUrl, previewUrl, saveJournal } from '@/lib/db';
+import { listJournals, newestFirst, photoUrl, previewUrl, saveJournal } from '@/lib/db';
 import { countryAt, formatCoords, known, lookup, parseCoords, type Spot } from '@/lib/geo';
 import { Ic } from '@/components/Icons';
 
@@ -52,6 +52,20 @@ const COLORS = ['#E8742C', '#2B8C7E', '#F2B33D', '#D9534F', '#7A4E8A', '#2D7FC1'
 const AFRICA: [[number, number], [number, number]] = [[-18, -35], [52, 38]];
 /** the zoom at which the whole globe fills about 80% of the map's height */
 const worldZoom = (el: HTMLElement | null) => Math.max(0.6, 1.5 + Math.log2((0.8 * Math.min(el?.clientHeight ?? 700, (el?.clientWidth ?? 900) * 0.95)) / 405));
+/**
+ * Real trips only. A trip that is really several trips put together (it has title pages, or most of its memories are also
+ * in other trips) stays off the map, so places aren't shown twice and it isn't counted as a journey.
+ */
+function ownTrips(all: Journal[]) {
+  const list = all.filter((j) => !isDemoJournal(j));
+  const key = (e: JournalEntry) => `${e.date ?? ''}|${e.title.trim().toLowerCase()}`;
+  return list.filter((j) => {
+    if (j.entries.some((e) => e.titlePage)) return false;
+    const others = new Set(list.filter((o) => o.id !== j.id && o.entries.length < j.entries.length).flatMap((o) => o.entries.map(key)));
+    const shared = j.entries.filter((e) => others.has(key(e))).length;
+    return !(j.entries.length > 1 && shared >= j.entries.length / 2);
+  });
+}
 const where = (e: JournalEntry | undefined, j: Journal) => [e?.location, j.destination].filter(Boolean).join(', ');
 const flag = (cc?: string) => (cc && cc.length === 2 ? String.fromCodePoint(...[...cc].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65)) : '🏳️');
 const daysOf = (j: Journal) => (j.startDate && j.endDate ? Math.round((Date.parse(j.endDate) - Date.parse(j.startDate)) / 864e5) + 1 : new Set(j.entries.map((e) => e.date).filter(Boolean)).size);
@@ -70,7 +84,8 @@ export default function MapScreen() {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    const load = () => listJournals().then((js) => setJournals(js.filter((j) => !isDemoJournal(j))));
+    // real trips only: not the demo, not trips kept only inside a journal, and not trips made by putting several together (they have title pages)
+    const load = () => listJournals().then((js) => setJournals(ownTrips(js)));
     load();
     window.addEventListener('hikaya:changed', load);
     return () => window.removeEventListener('hikaya:changed', load);
@@ -177,7 +192,7 @@ export default function MapScreen() {
           if (!confirm(`Put "${p.title}" here? This saves the spot in the memory.`)) { k.setLngLat([p.lon, p.lat]); return; }
           const j = p.journal;
           await saveJournal({ ...j, entries: j.entries.map((e) => (e.id === p.entry!.id ? { ...e, coordinates: formatCoords(at.lat, at.lng) } : e)), updatedAt: new Date().toISOString() });
-          setJournals((await listJournals()).filter((x) => !isDemoJournal(x)));
+          setJournals(ownTrips(await listJournals()));
         });
         return k;
       });
@@ -194,7 +209,7 @@ export default function MapScreen() {
   const trips = useMemo(() => {
     const seen = new Map<string, { j: Journal; ps: Pin[] }>();
     for (const p of pins) { const t = seen.get(p.journal.id) ?? { j: p.journal, ps: [] }; t.ps.push(p); seen.set(p.journal.id, t); }
-    return [...seen.values()].sort((a, b) => (b.j.startDate ?? b.j.createdAt).localeCompare(a.j.startDate ?? a.j.createdAt));
+    return [...seen.values()].sort((a, b) => newestFirst(a.j, b.j));
   }, [pins]);
   const taken = trips.filter((t) => !t.j.plan).length;
 
