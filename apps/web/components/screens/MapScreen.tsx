@@ -134,7 +134,7 @@ export default function MapScreen() {
       // already looked up before: show at once
       const rest: typeof todo = [];
       for (const t of todo) {
-        const hit = t.queries.map(known).find((h) => h);
+        const hit = t.queries.map((q) => known(q)).find((h) => h);
         if (hit) out.push({ ...t.pin, ...hit });
         else rest.push(t);
       }
@@ -151,6 +151,30 @@ export default function MapScreen() {
         setPins([...out]);
         setMissing([...lost]);
         setFinding((n) => n - 1);
+      }
+      // A name that also exists elsewhere ("Mogle", "Doho"…) can land in the wrong country. Check each pin against the
+      // rest of its trip, or (for a one-place trip) against where nearly all your trips are, and look it up again there.
+      const all = out.filter((p) => p.cc).map((p) => p.cc!);
+      const rank = (list: string[]) => { const n = new Map<string, number>(); list.forEach((c) => n.set(c, (n.get(c) ?? 0) + 1)); return [...n.entries()].sort((a, b) => b[1] - a[1]); };
+      const top = (list: string[]) => rank(list)[0];
+      // your home country: clearly the most common one (ahead of the next, and at least 40% of places)
+      const r = rank(all);
+      const home = r[0] && r[0][1] >= all.length * 0.4 && r[0][1] > (r[1]?.[1] ?? 0) ? r[0] : undefined;
+      const byTrip = new Map<string, Pin[]>();
+      out.forEach((p) => byTrip.set(p.journal.id, [...(byTrip.get(p.journal.id) ?? []), p]));
+      for (const [tripId, ps] of byTrip) {
+        const own = top(ps.filter((p) => p.cc).map((p) => p.cc!));
+        const expect = own && own[1] > ps.length / 2 && ps.length > 1 ? own[0] : home?.[0];
+        if (!expect) continue;
+        for (const p of ps) {
+          if (!p.cc || p.cc === expect || p.movable) continue;
+          const t = todo.find((x) => x.pin.key === p.key);
+          let again: Spot | null = null;
+          for (const q of t?.queries ?? []) if ((again = await lookup(q, expect))) break;
+          if (!live) return;
+          if (again) { Object.assign(p, again); setPins([...out]); }
+        }
+        void tripId;
       }
       // countries for pins you placed yourself
       for (const p of out.filter((p) => !p.country)) {

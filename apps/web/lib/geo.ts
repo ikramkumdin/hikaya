@@ -30,12 +30,13 @@ function remember(q: string, v: Spot | null) {
   load()[q] = v;
   try { localStorage.setItem(KEY, JSON.stringify(cache)); } catch { /* full: looks it up again next time */ }
 }
-export const known = (q: string) => load()[q.trim().toLowerCase()];
+export const known = (q: string, cc?: string) => load()[q.trim().toLowerCase() + (cc ? `@${cc.toLowerCase()}` : '')];
 
 // Nominatim asks for at most one request a second
 let queue: Promise<unknown> = Promise.resolve();
-export function lookup(q: string): Promise<Spot | null> {
-  const key = q.trim().toLowerCase();
+/** `cc`: look only inside this country (two-letter code), for names that also exist elsewhere */
+export function lookup(q: string, cc?: string): Promise<Spot | null> {
+  const key = q.trim().toLowerCase() + (cc ? `@${cc.toLowerCase()}` : '');
   if (!key) return Promise.resolve(null);
   const hit = load()[key];
   if (hit !== undefined) return Promise.resolve(hit);
@@ -43,7 +44,7 @@ export function lookup(q: string): Promise<Spot | null> {
     const again = load()[key];
     if (again !== undefined) return again;
     try {
-      const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&accept-language=en&q=${encodeURIComponent(q)}`);
+      const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&accept-language=en${cc ? `&countrycodes=${cc.toLowerCase()}` : ''}&q=${encodeURIComponent(q)}`);
       if (!r.ok) return null; // try again another time
       const [hitRow] = (await r.json()) as { lat: string; lon: string; address?: { country?: string; country_code?: string } }[];
       const v: Spot | null = hitRow ? { lat: Number(hitRow.lat), lon: Number(hitRow.lon), country: hitRow.address?.country, cc: hitRow.address?.country_code?.toUpperCase() } : null;
