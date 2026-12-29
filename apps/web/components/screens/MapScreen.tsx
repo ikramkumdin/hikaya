@@ -3,10 +3,11 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { use, useEffect, useMemo, useRef, useState } from 'react';
 import { browser } from 'react-dom';
 import Link from 'next/link';
-import type { Map as MlMap, Marker as MlMarker, LngLatBoundsLike } from 'maplibre-gl';
+import type { Map as MlMap, Marker as MlMarker, LngLatBoundsLike, StyleSpecification } from 'maplibre-gl';
 import { isDemoJournal, type Journal, type JournalEntry } from '@tj/core';
-import { listJournals, previewUrl, saveJournal } from '@/lib/db';
+import { listJournals, photoUrl, previewUrl, saveJournal } from '@/lib/db';
 import { countryAt, formatCoords, known, lookup, parseCoords, type Spot } from '@/lib/geo';
+import { Ic } from '@/components/Icons';
 
 type Pin = {
   key: string;
@@ -22,21 +23,41 @@ type Pin = {
   movable: boolean;
 };
 
-const STYLE = 'https://tiles.openfreemap.org/styles/liberty';
-const COLORS = ['#C45E2C', '#2B8C7E', '#1D402E', '#E8913A', '#7A4E8A', '#2D7FC1', '#A5412E', '#6F8F5F'];
-const REGIONS: { name: string; box: [[number, number], [number, number]] }[] = [
-  { name: 'Africa', box: [[-18, -35], [52, 38]] },
-  { name: 'Middle East', box: [[34, 12], [63, 42]] },
-  { name: 'Europe', box: [[-25, 34], [45, 71]] },
-  { name: 'Asia', box: [[60, -10], [150, 55]] },
-  { name: 'North America', box: [[-168, 7], [-52, 72]] },
-  { name: 'South America', box: [[-82, -56], [-34, 13]] },
-  { name: 'Oceania', box: [[110, -48], [180, 0]] },
-];
-const inBox = (p: Pin, b: [[number, number], [number, number]]) => p.lon >= b[0][0] && p.lon <= b[1][0] && p.lat >= b[0][1] && p.lat <= b[1][1];
+/** Two looks: the Earth from space (Sentinel-2 cloudless by EOX, with borders and place names on top), or a street map. */
+const OMT = 'https://tiles.openfreemap.org/planet';
+const SATELLITE: StyleSpecification = {
+  version: 8,
+  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+  // the blue glow around the globe (outside it the page's starry sky shows through)
+  sky: { 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 7, 0] },
+  sources: {
+    earth: {
+      type: 'raster', tileSize: 256, maxzoom: 15,
+      tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg'],
+      attribution: '<a href="https://s2maps.eu" target="_blank" rel="noreferrer">Sentinel-2 cloudless – s2maps.eu by EOX IT Services GmbH</a> (contains modified Copernicus Sentinel data 2020)',
+    },
+    omt: { type: 'vector', url: OMT, attribution: '© OpenMapTiles © OpenStreetMap contributors' },
+  },
+  layers: [
+    { id: 'space', type: 'background', paint: { 'background-color': '#0d2233' } },
+    { id: 'earth', type: 'raster', source: 'earth', paint: { 'raster-saturation': 0.08, 'raster-contrast': 0.05 } },
+    { id: 'borders', type: 'line', source: 'omt', 'source-layer': 'boundary', filter: ['all', ['==', ['get', 'admin_level'], 2], ['!=', ['get', 'maritime'], 1]], paint: { 'line-color': 'rgba(255,255,255,.55)', 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.4, 6, 1.4] } },
+    { id: 'regions', type: 'line', source: 'omt', 'source-layer': 'boundary', minzoom: 4, filter: ['==', ['get', 'admin_level'], 4], paint: { 'line-color': 'rgba(255,255,255,.3)', 'line-width': 0.7, 'line-dasharray': [2, 2] } },
+    { id: 'countries', type: 'symbol', source: 'omt', 'source-layer': 'place', minzoom: 2.5, maxzoom: 7, filter: ['==', ['get', 'class'], 'country'], layout: { 'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-transform': 'uppercase', 'text-letter-spacing': 0.12 }, paint: { 'text-color': '#fff', 'text-halo-color': 'rgba(0,0,0,.6)', 'text-halo-width': 1.2 } },
+    { id: 'towns', type: 'symbol', source: 'omt', 'source-layer': 'place', minzoom: 5, filter: ['in', ['get', 'class'], ['literal', ['city', 'town']]], layout: { 'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']], 'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 5, 11, 10, 14] }, paint: { 'text-color': '#fff', 'text-halo-color': 'rgba(0,0,0,.65)', 'text-halo-width': 1.2 } },
+  ],
+};
+const STREETS = 'https://tiles.openfreemap.org/styles/liberty';
+const COLORS = ['#E8742C', '#2B8C7E', '#F2B33D', '#D9534F', '#7A4E8A', '#2D7FC1', '#A5412E', '#6F8F5F'];
+const AFRICA: [[number, number], [number, number]] = [[-18, -35], [52, 38]];
+/** the zoom at which the whole globe fills about 80% of the map's height */
+const worldZoom = (el: HTMLElement | null) => Math.max(0.6, 1.5 + Math.log2((0.8 * Math.min(el?.clientHeight ?? 700, (el?.clientWidth ?? 900) * 0.95)) / 405));
 const where = (e: JournalEntry | undefined, j: Journal) => [e?.location, j.destination].filter(Boolean).join(', ');
+const flag = (cc?: string) => (cc && cc.length === 2 ? String.fromCodePoint(...[...cc].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65)) : '🏳️');
+const daysOf = (j: Journal) => (j.startDate && j.endDate ? Math.round((Date.parse(j.endDate) - Date.parse(j.startDate)) / 864e5) + 1 : new Set(j.entries.map((e) => e.date).filter(Boolean)).size);
+const TAGLINES: Record<string, string> = { Ethiopia: 'A land of timeless beauty', Kenya: 'Where the wild runs free', Tanzania: 'Islands, spice and plains', 'United Arab Emirates': 'Desert and skyline' };
 
-/** A globe with a pin for every place in your journals. Zoom from the whole world down to a street. */
+/** A globe with a pin for every place in your trips. Zoom from the whole world down to a street. */
 export default function MapScreen() {
   use(browser('Your journals are stored in this browser.'));
   const box = useRef<HTMLDivElement>(null);
@@ -101,6 +122,10 @@ export default function MapScreen() {
   }, [journals]);
 
   // the globe
+  const [mode, setMode] = useState<'3d' | '2d'>('3d');
+  const [look, setLook] = useState<'satellite' | 'streets'>('satellite');
+  const modeRef = useRef<'3d' | '2d'>('3d');
+  const pickMode = (m: '3d' | '2d') => { modeRef.current = m; setMode(m); };
   useEffect(() => {
     let gone = false;
     (async () => {
@@ -108,9 +133,8 @@ export default function MapScreen() {
       if (gone || !box.current) return;
       // the map draws in a background worker; its file is copied to /maplibre at build time
       ml.setWorkerUrl(`${location.origin}/maplibre/maplibre-gl-worker.mjs?v=${ml.getVersion()}`);
-      const m = new ml.Map({ container: box.current, style: STYLE, center: [39.5, 9], zoom: 1.6, attributionControl: { compact: true } });
-      m.addControl(new ml.NavigationControl({ visualizePitch: false }), 'top-right');
-      m.on('style.load', () => { m.setProjection({ type: 'globe' }); setReady(true); });
+      const m = new ml.Map({ container: box.current, style: SATELLITE, center: [30, 12], zoom: worldZoom(box.current), attributionControl: { compact: true }, canvasContextAttributes: { antialias: true } });
+      m.on('style.load', () => { m.setProjection({ type: modeRef.current === '3d' ? 'globe' : 'mercator' }); setReady(true); });
       let drawn = false;
       m.on('data', (e) => { if (e.dataType === 'source' && (e as { tile?: unknown }).tile) drawn = true; });
       m.on('error', (e) => { if (!drawn && String(e.error?.message ?? '').match(/fetch|network|load|worker/i)) setFailed(true); });
@@ -119,6 +143,13 @@ export default function MapScreen() {
     })().catch(() => setFailed(true));
     return () => { gone = true; map.current?.remove(); map.current = null; };
   }, []);
+  useEffect(() => { map.current?.setProjection({ type: mode === '3d' ? 'globe' : 'mercator' }); }, [mode]);
+  function switchLook() {
+    const m = map.current; if (!m) return;
+    const next = look === 'satellite' ? 'streets' : 'satellite';
+    setLook(next);
+    m.setStyle(next === 'satellite' ? SATELLITE : STREETS);
+  }
 
   // markers
   const colorOf = useMemo(() => {
@@ -138,8 +169,9 @@ export default function MapScreen() {
         el.className = `pin ${p.planned ? 'planned' : ''}`;
         el.style.setProperty('--c', colorOf(p.journal.id));
         el.setAttribute('aria-label', `${p.title}, ${p.journal.title}`);
-        const pop = new ml.Popup({ offset: 16, closeButton: false, maxWidth: '260px' }).setDOMContent(popup(p));
-        const k = new ml.Marker({ element: el, draggable: p.movable || !!p.entry, anchor: 'bottom' }).setLngLat([p.lon, p.lat]).setPopup(pop).addTo(m);
+        el.append(Object.assign(document.createElement('i'), { className: 'pin-ring' }));
+        const pop = new ml.Popup({ offset: 30, closeButton: false, maxWidth: '280px', className: 'pin-popup' }).setDOMContent(popup(p));
+        const k = new ml.Marker({ element: el, draggable: !!p.entry, anchor: 'bottom' }).setLngLat([p.lon, p.lat]).setPopup(pop).addTo(m);
         if (p.entry) k.on('dragend', async () => {
           const at = k.getLngLat();
           if (!confirm(`Put "${p.title}" here? This saves the spot in the memory.`)) { k.setLngLat([p.lon, p.lat]); return; }
@@ -158,10 +190,31 @@ export default function MapScreen() {
     for (const p of pins) if (p.country) by.set(p.country, [...(by.get(p.country) ?? []), p]);
     return [...by.entries()].sort((a, b) => b[1].length - a[1].length);
   }, [pins]);
-  const regions = REGIONS.filter((r) => pins.some((p) => inBox(p, r.box)));
   const places = new Set(pins.map((p) => `${p.lat.toFixed(2)},${p.lon.toFixed(2)}`)).size;
-  const trips = new Set(pins.filter((p) => !p.planned).map((p) => p.journal.id)).size;
+  const trips = useMemo(() => {
+    const seen = new Map<string, { j: Journal; ps: Pin[] }>();
+    for (const p of pins) { const t = seen.get(p.journal.id) ?? { j: p.journal, ps: [] }; t.ps.push(p); seen.set(p.journal.id, t); }
+    return [...seen.values()].sort((a, b) => (b.j.startDate ?? b.j.createdAt).localeCompare(a.j.startDate ?? a.j.createdAt));
+  }, [pins]);
+  const taken = trips.filter((t) => !t.j.plan).length;
 
+  // trip covers, for the memories list and the featured country
+  const [covers, setCovers] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const out: Record<string, string> = {};
+      for (const { j } of trips) {
+        const ph = j.coverPhoto ?? j.entries.find((e) => e.photos.length)?.photos[0];
+        if (ph) out[j.id] = await previewUrl(ph.ref).catch(() => '') || (await photoUrl(ph.ref));
+      }
+      if (live) setCovers(out);
+    })();
+    return () => { live = false; };
+  }, [trips]);
+
+  const [region, setRegion] = useState<'world' | 'africa' | 'mine' | string>('world');
+  const [tip, setTip] = useState(() => { try { return localStorage.getItem('hk-map-tip') !== 'off'; } catch { return true; } });
   function fit(list: Pin[] | [[number, number], [number, number]], maxZoom = 7) {
     const m = map.current;
     if (!m) return;
@@ -171,32 +224,103 @@ export default function MapScreen() {
       const ps = list as Pin[];
       if (!ps.length) return;
       const lons = ps.map((p) => p.lon), lats = ps.map((p) => p.lat);
-      b = [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]];
+      const pad = ps.length === 1 ? 1.5 : 0;
+      b = [[Math.min(...lons) - pad, Math.min(...lats) - pad], [Math.max(...lons) + pad, Math.max(...lats) + pad]];
     }
-    m.fitBounds(b, { padding: 60, maxZoom, duration: 1600 });
+    m.fitBounds(b, { padding: { top: 80, bottom: 80, left: window.innerWidth > 900 ? 520 : 40, right: 80 }, maxZoom, duration: 1800 });
   }
+  const go = (r: typeof region) => {
+    setRegion(r);
+    if (r === 'world') map.current?.flyTo({ center: [30, 12], zoom: worldZoom(box.current), duration: 1800 });
+    else if (r === 'africa') fit(AFRICA, 4);
+    else if (r === 'mine') fit(pins, 9);
+    else fit(countries.find(([c]) => c === r)?.[1] ?? [], 8);
+  };
+  const featured = countries[0];
+  const featuredCover = featured ? featured[1].map((p) => covers[p.journal.id]).find(Boolean) : undefined;
 
   return (
-    <div className="map-page">
+    <div className={`map-page look-${look}`}>
+      <div className="map-sky" aria-hidden="true" />
+      <i className="map-art map-art-l" aria-hidden="true" />
+      <i className="map-art map-art-r" aria-hidden="true" />
       <div ref={box} className="map-box" />
-      <div className="map-panel">
-        <div className="eyebrow">Everywhere I&apos;ve been</div>
-        <div className="map-stats">
-          <span><b>{places}</b> places</span>
-          <span><b>{countries.length}</b> {countries.length === 1 ? 'country' : 'countries'}</span>
-          <span><b>{trips}</b> {trips === 1 ? 'journey' : 'journeys'}</span>
+
+      <aside className="map-panel">
+        <div className="mp-stats">
+          <div className="eyebrow">Your journey stats</div>
+          <div className="mp-nums">
+            <span><b>{places}</b>{places === 1 ? 'Place' : 'Places'}</span>
+            <span><b>{countries.length}</b>{countries.length === 1 ? 'Country' : 'Countries'}</span>
+            <span><b>{taken}</b>{taken === 1 ? 'Journey' : 'Journeys'}</span>
+          </div>
         </div>
-        <div className="map-chips">
-          <button className="chip-btn" onClick={() => map.current?.flyTo({ center: [39.5, 9], zoom: 1.4, duration: 1600 })}>🌍 World</button>
-          {pins.length > 0 && <button className="chip-btn" onClick={() => fit(pins, 9)}>📍 All my places</button>}
-          {regions.map((r) => <button key={r.name} className="chip-btn" onClick={() => fit(r.box, 4)}>{r.name}</button>)}
-          {countries.map(([c, ps]) => <button key={c} className="chip-btn" onClick={() => fit(ps.length > 1 ? ps : [{ ...ps[0], lat: ps[0].lat - 2, lon: ps[0].lon - 2 }, { ...ps[0], lat: ps[0].lat + 2, lon: ps[0].lon + 2 }], 9)}>{flag(ps[0].cc)} {c} <small>{ps.length}</small></button>)}
+        <div className="mp-body">
+          <div className="mp-chips">
+            <button className={region === 'world' ? 'on' : ''} onClick={() => go('world')}><Ic n="globe" size={18} /> World</button>
+            <button className={region === 'africa' ? 'on' : ''} onClick={() => go('africa')}><Ic n="africa" size={18} /> Africa</button>
+            {pins.length > 0 && <button className={region === 'mine' ? 'on' : ''} onClick={() => go('mine')}><Ic n="pin" size={18} /> My places</button>}
+          </div>
+          {countries.length > 0 && (
+            <label className="mp-country">
+              <span className="mp-flag">{flag(countries.find(([c]) => c === region)?.[1][0].cc ?? featured?.[1][0].cc)}</span>
+              <select value={countries.some(([c]) => c === region) ? region : ''} onChange={(e) => e.target.value && go(e.target.value)} aria-label="Go to a country">
+                <option value="">{countries.length === 1 ? countries[0][0] : 'Choose a country'}</option>
+                {countries.map(([c, ps]) => <option key={c} value={c}>{c} ({ps.length})</option>)}
+              </select>
+            </label>
+          )}
+          {tip && (
+            <div className="mp-tip">
+              <Ic n="bulb" size={20} />
+              <p>{failed ? 'The map couldn’t load. Check your internet connection.' : finding > 0 ? `Finding ${finding} more place${finding === 1 ? '' : 's'}…` : 'Click a pin to see your memory. Drag a pin to move it, or add a place to a memory and it appears here.'}</p>
+              <button aria-label="Hide this tip" onClick={() => { setTip(false); try { localStorage.setItem('hk-map-tip', 'off'); } catch { /* fine */ } }}><Ic n="close" size={16} /></button>
+            </div>
+          )}
+          <div className="mp-head"><h2><Ic n="image" size={20} /> My memories</h2><Link href="/">View all <Ic n="arrow" size={14} /></Link></div>
+          <ul className="mp-list">
+            {trips.map(({ j, ps }) => {
+              const d = daysOf(j);
+              return (
+                <li key={j.id}>
+                  <button className="mp-trip" onClick={() => { setRegion(''); fit(ps, 9); }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <span className="mp-thumb">{covers[j.id] ? <img src={covers[j.id]} alt="" /> : <Ic n="pin" size={22} />}</span>
+                    <span className="mp-info">
+                      <b>{j.title || 'Untitled trip'}{j.plan && <em> · planned</em>}</b>
+                      <small><Ic n="calendar" size={13} /> {d > 0 ? `${d} ${d === 1 ? 'day' : 'days'}` : `${j.entries.length} memories`}{j.destination ? ` • ${j.destination}` : ''}</small>
+                      {ps[0]?.country && <small><Ic n="pin" size={13} /> {[...new Set(ps.map((p) => p.country).filter(Boolean))].join(', ')}</small>}
+                    </span>
+                    <Ic n="chevron" size={16} />
+                  </button>
+                </li>
+              );
+            })}
+            {journals && !trips.length && <li className="muted small" style={{ padding: 10 }}>No places yet. Add a location to your memories and they appear here.</li>}
+          </ul>
         </div>
-        <p className="tiny map-note">
-          {failed ? 'The map couldn’t load. Check your internet connection.' : finding > 0 ? `Finding ${finding} more place${finding === 1 ? '' : 's'}…` : journals && !pins.length ? 'No places yet. Add a location to your memories and they appear here.' : 'Tap a pin to see the memory. Drag a pin to fix where it is. Dashed pins are trips you’re planning.'}
-        </p>
-        {journals && !pins.length && <Link href="/" className="btn small">Go to your journals</Link>}
+      </aside>
+
+      <div className="map-tools">
+        <div className="mt-seg" role="group" aria-label="Globe or flat map">
+          <button className={mode === '3d' ? 'on' : ''} onClick={() => pickMode('3d')}><Ic n="globe" size={18} /> 3D</button>
+          <button className={mode === '2d' ? 'on' : ''} onClick={() => pickMode('2d')}>2D</button>
+        </div>
+        <div className="mt-zoom">
+          <button aria-label="Zoom in" onClick={() => map.current?.zoomIn()}><Ic n="plus" size={20} /></button>
+          <button aria-label="Zoom out" onClick={() => map.current?.zoomOut()}><span className="minus" /></button>
+          <button aria-label="Show all my places" onClick={() => go(pins.length ? 'mine' : 'world')}><Ic n="locate" size={18} /></button>
+        </div>
+        <button className="mt-layers" aria-label={look === 'satellite' ? 'Switch to street map' : 'Switch to satellite'} title={look === 'satellite' ? 'Street map' : 'Satellite'} onClick={switchLook}><Ic n="layers" size={20} /></button>
       </div>
+
+      <div className="map-motto"><span className="mm-ic"><Ic n="locate" size={22} /></span><p>Explore the world,<br />one story at a time.</p><i /></div>
+      {featured && (
+        <button className="map-feature" onClick={() => go(featured[0])} style={featuredCover ? { backgroundImage: `linear-gradient(to top, rgba(0,0,0,.6), transparent 70%), url(${featuredCover})` } : undefined}>
+          <span><b>{featured[0]}</b><em>{TAGLINES[featured[0]] ?? `${featured[1].length} place${featured[1].length === 1 ? '' : 's'} you've been`}</em></span>
+          <span className="mf-go"><Ic n="arrow" size={20} /></span>
+        </button>
+      )}
     </div>
   );
 }
@@ -211,14 +335,16 @@ function popup(p: Pin) {
     previewUrl(photo.ref).then((u) => { img.src = u; });
     el.append(img);
   }
+  const body = document.createElement('span');
   const b = document.createElement('b');
   b.textContent = p.title;
   const s = document.createElement('small');
-  s.textContent = [p.journal.title, p.entry?.date, p.planned ? 'planned' : ''].filter(Boolean).join(' · ');
+  s.textContent = [p.journal.title !== p.title ? p.journal.title : '', p.entry?.date, p.planned ? 'planned' : ''].filter(Boolean).join(' · ');
+  body.append(b, s);
   const a = document.createElement('a');
   a.href = `/journal?id=${p.journal.id}${p.entry ? `&entry=${p.entry.id}` : ''}`;
-  a.textContent = p.planned ? 'Open the plan' : 'Open the memory';
-  el.append(b, s, a);
+  a.setAttribute('aria-label', p.planned ? 'Open the plan' : 'Open the memory');
+  a.textContent = '→';
+  el.append(body, a);
   return el;
 }
-const flag = (cc?: string) => (cc && cc.length === 2 ? String.fromCodePoint(...[...cc].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65)) : '🏳️');

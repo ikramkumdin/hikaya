@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ProfileMenu } from '@/components/ProfileMenu';
 import { StorageGuard, TabBar } from '@/components/AppChrome';
 import { CloudSync } from '@/components/CloudSync';
+import { NavLinks } from '@/components/NavLinks';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -37,12 +38,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
             <img src="/brand/hikaya-mark.png" alt="" className="brand-icon" />
             <span className="brand-word">HIKAYA</span>
           </Link>
-          <nav>
-            <Link href="/">Trips</Link>
-            <Link href="/map">Map</Link>
-            <Link href="/journals">Journals</Link>
-            <Link href="/templates">Designs</Link>
-          </nav>
+          <NavLinks />
           <span className="spacer" />
           <Link href="/new" className="btn small primary new-btn">＋ New trip</Link>
           <ProfileMenu />
